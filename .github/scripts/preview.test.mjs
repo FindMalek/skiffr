@@ -50,8 +50,9 @@ describe("pure helpers", () => {
   })
 
   test("seed mode follows what the api env accepts", () => {
-    assert.equal(seedMode('SEED: z.enum(["none", "demo"]).default("demo"),'), "demo")
-    assert.equal(seedMode('SEED: z.enum(["none", "demo", "preview"]).default("demo"),'), "preview")
+    assert.equal(seedMode('SEED: z.enum(["none"]).default("none"),'), "none")
+    assert.equal(seedMode('SEED: z.enum(["none", "preview"]).default("none"),'), "preview")
+    assert.equal(seedMode('SEED: z\n    .enum(["none", "preview", "demo"])\n    .default("none")'), "preview")
   })
 
   test("resource names round trip and never match production", () => {
@@ -85,7 +86,7 @@ describe("pure helpers", () => {
       apiInternalHost: "skiffr-api-pr-7-abc",
       databaseUrl: "postgresql://u:p@db:5432/skiffr",
       secrets: { betterAuthSecret: "s".repeat(32), adminEmail: "a@b.test", adminPassword: "pw" },
-      seed: "demo",
+      seed: "preview",
     })
     assert.equal(envs.api.DEPLOY_ENV, "pr-7")
     assert.equal(envs.api.WEB_URL, "https://pr-7-web.preview.test")
@@ -137,7 +138,7 @@ describe("against the mock servers", () => {
         build: ["dashboard"],
         tag: "pr-5-abcdef1",
         domain: "preview.test",
-        seed: "demo",
+        seed: "preview",
         s3,
         ...over,
       },
