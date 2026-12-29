@@ -9,7 +9,7 @@ export type SortKey = "recent" | "corrected" | "used" | "label"
 export const PAGE_SIZE = 20
 
 export const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All statuses" },
+  { value: "all", label: "All" },
   { value: "learned", label: "Learned" },
   { value: "confirmed", label: "Confirmed" },
   { value: "rejected", label: "Rejected" },
@@ -33,6 +33,12 @@ export const SOURCE_TEXT: Record<Answer["source"], string> = {
   manual: "Added by you",
   ai: "Drafted by AI",
   import: "Imported",
+}
+
+export const STATUS_MEANING: Record<AnswerStatus, string> = {
+  learned: "Picked up from your edits. Not checked yet.",
+  confirmed: "You checked these. skiffr keeps using them.",
+  rejected: "skiffr never fills these.",
 }
 
 /** Characters that reorder or hide text around them. They are shown as `[U+XXXX]` instead of acting on the page. */
@@ -135,49 +141,17 @@ export async function fetchAllAnswers(client: Pick<AppRouterClient, "answers">):
 
 export type SuggestionKind = "keep" | "flip_flop" | "cleared" | "stale"
 
-export interface SuggestionCopy {
-  title: string
-  question: string
-  /** What the primary button does. */
-  primary: { label: string; decision: "keep" | "reject" }
-  /** The other button. `null` decision: only hides the card on this browser. */
-  secondary: { label: string; decision: "keep" | "reject" | null }
-}
-
-const STOP = { label: "Stop filling", decision: "reject" } as const
-const KEEP = { label: "Keep", decision: "keep" } as const
-
-/** Plain sentences around the label and value, which the card renders as separate text nodes. */
-export function suggestionCopy(kind: SuggestionKind, count: number): SuggestionCopy {
+/** Why skiffr asks, in one or two sentences. Every suggestion has the same answers: Keep or Stop filling. */
+export function suggestionText(kind: SuggestionKind, count: number): string {
   switch (kind) {
     case "keep":
-      return {
-        title: "Make this your default?",
-        question: `You changed this to the same answer ${count} times.`,
-        primary: KEEP,
-        secondary: { label: "Dismiss", decision: null },
-      }
+      return `You changed this to the same answer ${count} times. Make it your default?`
     case "flip_flop":
-      return {
-        title: "This answer keeps changing",
-        question: `You gave ${count} different answers. Stop filling it and ask each time instead?`,
-        primary: STOP,
-        secondary: KEEP,
-      }
+      return `You gave ${count} different answers. Stop filling it and ask each time instead?`
     case "cleared":
-      return {
-        title: "You keep clearing this",
-        question: `You emptied it ${count} times in a row, so skiffr already stopped filling it but still offers it. Stop filling to never offer it, or keep it to fill it again.`,
-        primary: STOP,
-        secondary: KEEP,
-      }
+      return `You emptied it ${count} times in a row, so skiffr already stopped filling it. Keep it to fill it again, or stop filling to never offer it.`
     case "stale":
-      return {
-        title: "Still right?",
-        question: `You have not changed or confirmed this in ${SUGGEST_STALE_DAYS} days.`,
-        primary: KEEP,
-        secondary: STOP,
-      }
+      return `You have not changed or confirmed this in ${SUGGEST_STALE_DAYS} days. Still right?`
   }
 }
 
@@ -321,7 +295,3 @@ export function resultsSentence(shown: number, total: number, sort: SortKey): st
 
 /** The cache key of the whole bank: the list route's key plus a suffix, so invalidating the route refetches it. */
 export const bankKey = (base: readonly unknown[]) => [...base, "bank"] as const
-
-// One fixed format, in UTC: the server and every browser print the same text, whatever their locale or timezone.
-const DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" })
-export const formatDay = (value: Date) => DAY.format(value)

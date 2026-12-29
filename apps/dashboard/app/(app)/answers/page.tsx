@@ -26,10 +26,10 @@ export default async function AnswersPage() {
         description="What skiffr learned from your corrections. Check it, fix it, or make it forget."
         actions={<AddAnswerDialog />}
       />
-      <div className="grid gap-4 p-4 md:p-6">
+      <div className="grid grid-cols-1 gap-6 p-4 md:p-6">
         <SuggestionsPanel />
-        <StatsStrip />
         <AnswerBank />
+        <StatsStrip />
       </div>
     </HydrationBoundary>
   )
