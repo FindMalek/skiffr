@@ -10,7 +10,7 @@ type DemoField = { label: string; value: string; at: number; check?: boolean; wi
 const FIELDS: DemoField[] = [
   { label: "First name", value: "Jordan", at: 2.6 },
   { label: "Last name", value: "Ellis", at: 2.8 },
-  { label: "Email", value: "jordan@ellis.dev", at: 3 },
+  { label: "Email", value: "jordan@example.com", at: 3 },
   { label: "Phone", value: "+1 303 555 0142", at: 3.2 },
   { label: "Are you open to working from Denver two days a week?", value: "Yes", at: 3.5, check: true, wide: true },
 ]

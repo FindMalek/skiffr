@@ -17,7 +17,7 @@ export default async function HomePage() {
       <JsonLd data={websiteJsonLd()} />
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:bg-background focus:px-3 focus:py-2 focus:text-sm"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-skip focus:bg-background focus:px-3 focus:py-2 focus:text-sm"
       >
         Skip to content
       </a>

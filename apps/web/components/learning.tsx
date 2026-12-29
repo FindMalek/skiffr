@@ -12,7 +12,7 @@ const STEPS = [
     when: "Next application",
     question: "Notice period",
     value: "Two weeks",
-    note: "Your correction is used first, on any site that asks the same question.",
+    note: "Your correction is filled in, unless you confirmed another answer yourself.",
   },
   {
     when: "When you keep changing it",
