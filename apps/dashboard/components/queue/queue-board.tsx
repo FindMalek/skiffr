@@ -18,11 +18,13 @@ import {
 import { Button } from "@skiffr/ui/components/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@skiffr/ui/components/empty"
 import { Input } from "@skiffr/ui/components/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@skiffr/ui/components/select"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ExternalLinkIcon, PlusIcon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
+import { setAddJobOpen, useAddJobOpen } from "@/lib/add-job"
 import {
   DEFAULT_FILTERS,
   listInput,
@@ -96,7 +98,8 @@ function OpenNext({ disabled }: { disabled: boolean }) {
     <Button disabled={disabled || !shown} onClick={open} className="min-w-0 max-w-full">
       <ExternalLinkIcon data-icon="inline-start" />
       <span className="truncate">
-        {shown ? `Open next: ${displayText(shown.company, 24)}, ${displayText(shown.title, 32)}` : "Open next"}
+        {shown ? `Open next: ${displayText(shown.company, 24)}` : "Open next"}
+        {shown && <span className="sr-only">, {displayText(shown.title, 32)}</span>}
       </span>
     </Button>
   )
@@ -108,7 +111,7 @@ export function QueueBoard() {
   const [shown, setShown] = useState(QUEUE_PAGE)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [confirm, setConfirm] = useState<Confirm>(null)
-  const [addOpen, setAddOpen] = useState(false)
+  const addOpen = useAddJobOpen()
   const [tailoring, setTailoring] = useState<Job | null>(null)
   const [message, setMessage] = useState({ text: "", n: 0 })
   const announce = useCallback((text: string) => setMessage((m) => ({ text, n: m.n + 1 })), [])
@@ -181,6 +184,11 @@ export function QueueBoard() {
     return el instanceof HTMLElement && el.isConnected ? el : (results.current ?? true)
   }
 
+  const toggleAdd = () => {
+    setAddJobOpen(!addOpen)
+    if (!addOpen) requestAnimationFrame(() => document.getElementById("job-url")?.focus())
+  }
+
   const confirmed = confirm
   const run = () => {
     if (!confirmed) return
@@ -200,6 +208,13 @@ export function QueueBoard() {
     filters.source && !sources.some((s) => s.source === filters.source)
       ? [...sources, { source: filters.source, count: 0 }]
       : sources
+  const sourceItems = [
+    { value: "", label: "All sources" },
+    ...sourceOptions.map((entry) => ({
+      value: entry.source,
+      label: `${displayText(sourceLabel(entry.source), 40)} (${entry.count})`,
+    })),
+  ]
   const caption = `${filters.status === "all" ? "All" : STATUS_LABEL[filters.status]} jobs, ${rows.length} shown`
   const totalForView =
     filters.source || q ? undefined : filters.status === "all" ? total : statusCounts?.[filters.status]
@@ -208,25 +223,23 @@ export function QueueBoard() {
     <>
       <PageHeader
         title="Queue"
-        description="Jobs you want to apply to. Work through them in order, you always press submit yourself."
-        actions={<OpenNext disabled={actions.busy.size > 0} />}
+        description="Work through these in order. You always press submit yourself."
+        actions={
+          <>
+            <Button variant="outline" aria-expanded={addOpen} aria-controls="add-job" onClick={toggleAdd}>
+              <PlusIcon data-icon="inline-start" />
+              Add job
+            </Button>
+            <OpenNext disabled={actions.busy.size > 0} />
+          </>
+        }
       />
       <div className="grid grid-cols-1 gap-4 p-4 md:p-6">
         <p role="status" aria-live="polite" className="sr-only">
           {message.text}
           {message.n % 2 ? " " : ""}
         </p>
-        <Button
-          variant="outline"
-          className="md:hidden"
-          aria-expanded={addOpen}
-          aria-controls="add-job"
-          onClick={() => setAddOpen((open) => !open)}
-        >
-          <PlusIcon data-icon="inline-start" />
-          {addOpen ? "Hide the add form" : "Add a job"}
-        </Button>
-        <div id="add-job" className={addOpen ? undefined : "max-md:hidden"}>
+        <div id="add-job" hidden={!addOpen}>
           <AddJobForm announce={announce} />
         </div>
 
@@ -234,90 +247,99 @@ export function QueueBoard() {
           <h2 id="queue-results" ref={results} tabIndex={-1} className="sr-only outline-none">
             Jobs
           </h2>
-          <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
-            <legend className="sr-only">Filter by status</legend>
-            {STATUS_TABS.map((status) => {
-              const count = status === "all" ? total : statusCounts?.[status]
-              const current = filters.status === status
-              return (
-                <Button
-                  key={status}
-                  variant={current ? "secondary" : "outline"}
-                  aria-pressed={current}
-                  onClick={() => refilter({ status })}
-                >
-                  {status === "all" ? "All" : STATUS_LABEL[status]}
-                  <span className="font-mono tabular-nums">{count ?? "–"}</span>
-                </Button>
-              )
-            })}
-          </fieldset>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1 rounded-lg border-0 bg-muted p-1">
+              <legend className="sr-only">Filter by status</legend>
+              {STATUS_TABS.map((status) => {
+                const count = status === "all" ? total : statusCounts?.[status]
+                const current = filters.status === status
+                return (
+                  <Button
+                    key={status}
+                    variant="ghost"
+                    size="sm"
+                    className={
+                      current ? "border-border-strong bg-background hover:bg-background" : "text-muted-foreground"
+                    }
+                    aria-pressed={current}
+                    onClick={() => refilter({ status })}
+                  >
+                    {status === "all" ? "All" : STATUS_LABEL[status]}
+                    <span className="font-normal text-muted-foreground tabular-nums">{count ?? "–"}</span>
+                  </Button>
+                )
+              })}
+            </fieldset>
 
-          <div className="flex min-h-9 flex-wrap items-center gap-2">
-            {selectedRows.length > 0 ? (
-              <section aria-label="Bulk actions" className="flex flex-wrap items-center gap-2">
-                <span className="text-sm">{selectedRows.length} selected</span>
-                <Button
-                  variant="outline"
-                  disabled={anySelectedBusy}
-                  onClick={() => {
-                    parkFocus.current = true
-                    const ids = selectedRows.map((row) => row.id)
-                    void actions.skip(ids).then((ok) => ok && dropSelection(ids))
-                  }}
-                >
-                  Skip selected
-                </Button>
-                <Button
-                  variant="destructive"
-                  disabled={anySelectedBusy}
-                  onClick={() => askConfirm({ kind: "remove", ids: selectedRows.map((row) => row.id) })}
-                >
-                  Remove selected
-                </Button>
-                <Button variant="ghost" onClick={() => setSelected(new Set())}>
-                  Clear selection
-                </Button>
-              </section>
-            ) : (
-              <>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
-                    checked={false}
-                    disabled={rows.length === 0}
-                    onChange={() => setSelected(new Set(rows.map((row) => row.id)))}
+            <div className="flex min-h-9 flex-wrap items-center gap-2">
+              {selectedRows.length > 0 ? (
+                <section aria-label="Bulk actions" className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm">{selectedRows.length} selected</span>
+                  <Button
+                    variant="outline"
+                    disabled={anySelectedBusy}
+                    onClick={() => {
+                      parkFocus.current = true
+                      const ids = selectedRows.map((row) => row.id)
+                      void actions.skip(ids).then((ok) => ok && dropSelection(ids))
+                    }}
+                  >
+                    Skip selected
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    disabled={anySelectedBusy}
+                    onClick={() => askConfirm({ kind: "remove", ids: selectedRows.map((row) => row.id) })}
+                  >
+                    Remove selected
+                  </Button>
+                  <Button variant="ghost" onClick={() => setSelected(new Set())}>
+                    Clear selection
+                  </Button>
+                </section>
+              ) : (
+                <>
+                  <label className="flex items-center gap-2 text-sm xl:hidden">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-primary"
+                      checked={false}
+                      disabled={rows.length === 0}
+                      onChange={() => setSelected(new Set(rows.map((row) => row.id)))}
+                    />
+                    Select all
+                  </label>
+                  <Input
+                    type="search"
+                    aria-label="Search by company or role"
+                    placeholder="Search company or role"
+                    className="w-full sm:w-64"
+                    maxLength={100}
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value)
+                      setShown(QUEUE_PAGE)
+                    }}
                   />
-                  Select all
-                </label>
-                <Input
-                  type="search"
-                  aria-label="Search by company or role"
-                  placeholder="Search company or role"
-                  className="w-full sm:w-64"
-                  maxLength={100}
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value)
-                    setShown(QUEUE_PAGE)
-                  }}
-                />
-                <select
-                  aria-label="Filter by source"
-                  value={filters.source}
-                  onChange={(event) => refilter({ source: event.target.value })}
-                  className="h-8 max-w-full border border-input bg-transparent px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 dark:bg-input/30"
-                >
-                  <option value="">All sources</option>
-                  {sourceOptions.map((entry) => (
-                    <option key={entry.source} value={entry.source}>
-                      {displayText(sourceLabel(entry.source), 40)} ({entry.count})
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
+                  <Select
+                    items={sourceItems}
+                    value={filters.source}
+                    onValueChange={(source) => refilter({ source: source ?? "" })}
+                  >
+                    <SelectTrigger aria-label="Filter by source" className="max-w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="end" className="w-auto">
+                      {sourceItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+            </div>
           </div>
 
           {list.isError && !list.data ? (
@@ -336,8 +358,8 @@ export function QueueBoard() {
               <EmptyHeader>
                 <EmptyTitle>Your queue is empty</EmptyTitle>
                 <EmptyDescription>
-                  Jobs land here from a few places. Add one by its link above. Gmail job alerts and the browser
-                  extension will add them for you soon, and so will careers pages you watch.
+                  Add a job by its link, or let Gmail alerts and the careers pages you watch fill it for you. Both are
+                  in Settings.
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -361,6 +383,8 @@ export function QueueBoard() {
                 onSelect={select}
                 onAction={onAction}
                 caption={caption}
+                viewStatus={filters.status}
+                onSelectAll={(all) => setSelected(new Set(all ? rows.map((row) => row.id) : []))}
               />
             </div>
           )}
@@ -429,7 +453,7 @@ export function QueueSkeleton() {
   return (
     <div aria-hidden="true" className="grid gap-2">
       {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="h-12 animate-pulse bg-muted motion-reduce:animate-none" />
+        <div key={i} className="h-12 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
       ))}
     </div>
   )

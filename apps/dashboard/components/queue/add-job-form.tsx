@@ -6,7 +6,7 @@ import { linkHost } from "@skiffr/common/utils"
 import { errorMessage } from "@skiffr/orpc/errors"
 import { orpc } from "@skiffr/orpc/react"
 import { Button } from "@skiffr/ui/components/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@skiffr/ui/components/card"
+import { Card, CardContent } from "@skiffr/ui/components/card"
 import { Field, FieldGroup, FieldLabel } from "@skiffr/ui/components/field"
 import { Input } from "@skiffr/ui/components/input"
 import { useQueryClient } from "@tanstack/react-query"
@@ -71,13 +71,7 @@ export function AddJobForm({ announce }: { announce: (message: string) => void }
 
   const failed = result?.kind === "error"
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Add a job</CardTitle>
-        <CardDescription>
-          Paste the link of a job you want to apply to. Only http and https links are accepted.
-        </CardDescription>
-      </CardHeader>
+    <Card size="sm">
       <CardContent>
         <form onSubmit={submit} noValidate>
           <FieldGroup className="gap-3 md:grid md:grid-cols-5 md:items-end">
@@ -109,7 +103,7 @@ export function AddJobForm({ announce }: { announce: (message: string) => void }
               {pending ? "Adding…" : "Add to queue"}
             </Button>
           </FieldGroup>
-          <div id="job-url-result" className="min-h-5 pt-2 text-xs" role={failed ? "alert" : "status"}>
+          <div id="job-url-result" className="pt-2 text-xs empty:pt-0" role={failed ? "alert" : "status"}>
             {result?.kind === "error" && <p className="text-destructive">{result.message}</p>}
             {result?.kind === "added" && (
               <p className="text-muted-foreground">

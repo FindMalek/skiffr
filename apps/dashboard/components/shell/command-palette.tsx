@@ -27,6 +27,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { SETTINGS_ENTRIES } from "@/components/settings/settings-routes"
+import { setAddJobOpen } from "@/lib/add-job"
 import { bankKey, fetchAllAnswers, filterAnswers } from "@/lib/answers"
 import { mayNavigate } from "@/lib/navigation-guard"
 import { DEFAULT_FILTERS, listInput } from "@/lib/queue"
@@ -138,7 +139,9 @@ export function CommandPalette({
     sync.mutate(undefined)
   }
   const addJob = () => {
-    if (go("/queue#add-job")) focusWhenReady("#job-url")
+    if (!go("/queue#add-job")) return
+    setAddJobOpen(true)
+    focusWhenReady("#job-url")
   }
   /** The tab is opened first, inside the click, so a popup blocker allows it. The answer fills it in. */
   const openNext = async () => {
