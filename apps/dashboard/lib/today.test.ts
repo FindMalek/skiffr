@@ -67,10 +67,10 @@ test("source keys read as names, the raw key never reaches the page", () => {
     id: "2",
     at: new Date("2026-11-18T10:00:00Z"),
     kind: "source_failed",
-    source: "x:y",
+    source: "careers.acme.dev",
     code: "boom",
   }
-  expect(describeActivity(failed)).toBe("A job source failed to check")
+  expect(describeActivity(failed)).toBe("Careers page (careers.acme.dev) failed to check")
   const byHand: ActivityEvent = {
     id: "3",
     at: new Date("2026-11-18T10:00:00Z"),

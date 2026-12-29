@@ -1,4 +1,4 @@
-import type { Job, JobCounts } from "@skiffr/common/schemas"
+import { clean, type Job, type JobCounts } from "@skiffr/common/schemas"
 import { displayText } from "@skiffr/common/utils"
 
 /** Rows added per "Show more". The query asks for one extra row so the page knows whether there is more. */
@@ -19,6 +19,46 @@ export type JobListInput = {
 export type QueueFilters = { status: StatusFilter; source: string; q: string }
 
 export const DEFAULT_FILTERS: QueueFilters = { status: "queued", source: "", q: "" }
+
+const STATUSES: readonly StatusFilter[] = ["queued", "applied", "skipped", "all"]
+const SEARCH_MAX = 100
+const SOURCE_MAX = 200
+
+type Param = string | string[] | undefined
+
+/** The URL is anything the visitor typed: only a single, known value counts, the rest is the default view. */
+export function parseFilters(params: { status?: Param; source?: Param; q?: Param }): QueueFilters {
+  const one = (value: Param, max: number) => {
+    // a cut through an emoji leaves half of it, which the api refuses
+    const text = typeof value === "string" ? value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") : ""
+    return text.trim() && clean(text) ? text : ""
+  }
+  const status = STATUSES.find((s) => s === params.status)
+  return {
+    status: status ?? DEFAULT_FILTERS.status,
+    source: one(params.source, SOURCE_MAX),
+    q: one(params.q, SEARCH_MAX),
+  }
+}
+
+/** `parseFilters` for the browser's URLSearchParams: a repeated key is an array, as the server page receives it. */
+export function searchFilters(params: URLSearchParams): QueueFilters {
+  const param = (key: string): Param => {
+    const all = params.getAll(key)
+    return all.length > 1 ? all : all[0]
+  }
+  return parseFilters({ status: param("status"), source: param("source"), q: param("q") })
+}
+
+/** The query string for a view, defaults left out so the plain queue keeps its plain URL. */
+export function filtersQuery(filters: QueueFilters): string {
+  const params = new URLSearchParams()
+  if (filters.status !== DEFAULT_FILTERS.status) params.set("status", filters.status)
+  if (filters.source) params.set("source", filters.source)
+  if (filters.q.trim()) params.set("q", filters.q.trim())
+  const query = params.toString()
+  return query ? `?${query}` : ""
+}
 
 /** The queue is worked oldest first, every other view newest first. */
 export function listInput(filters: QueueFilters, shown: number = QUEUE_PAGE): JobListInput {

@@ -27,7 +27,6 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { SETTINGS_ENTRIES } from "@/components/settings/settings-routes"
-import { setAddJobOpen } from "@/lib/add-job"
 import { bankKey, fetchAllAnswers, filterAnswers } from "@/lib/answers"
 import { mayNavigate } from "@/lib/navigation-guard"
 import { DEFAULT_FILTERS, listInput } from "@/lib/queue"
@@ -140,9 +139,9 @@ export function CommandPalette({
     sync.mutate(undefined)
   }
   const addJob = () => {
-    if (!go("/queue#add-job")) return
-    setAddJobOpen(true)
-    focusWhenReady("#job-url")
+    const params = new URLSearchParams(location.pathname === "/queue" ? location.search : "")
+    params.set("add", "1")
+    if (go(`/queue?${params}`)) focusWhenReady("#job-url")
   }
   /** The tab is opened first, inside the click, so a popup blocker allows it. The answer fills it in. */
   const openNext = async () => {
@@ -230,7 +229,7 @@ export function CommandPalette({
                 key={job.id}
                 forceMount
                 value={`Job ${job.id}`}
-                onSelect={() => go(`/queue?q=${encodeURIComponent(job.company)}`)}
+                onSelect={() => go(`/queue?status=all&q=${encodeURIComponent(job.company)}`)}
               >
                 <Row icon={BriefcaseIcon}>
                   {displayText(job.title, 60)}{" "}
