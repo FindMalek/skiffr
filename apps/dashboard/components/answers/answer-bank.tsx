@@ -5,27 +5,44 @@ import { errorMessage } from "@skiffr/orpc/errors"
 import { Alert, AlertDescription, AlertTitle } from "@skiffr/ui/components/alert"
 import { Badge } from "@skiffr/ui/components/badge"
 import { Button } from "@skiffr/ui/components/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@skiffr/ui/components/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@skiffr/ui/components/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@skiffr/ui/components/empty"
 import { Input } from "@skiffr/ui/components/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@skiffr/ui/components/select"
 import { Skeleton } from "@skiffr/ui/components/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@skiffr/ui/components/table"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@skiffr/ui/components/tooltip"
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@skiffr/ui/components/table"
 import { cn } from "@skiffr/ui/lib/utils"
 import {
   BanIcon,
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  EllipsisIcon,
   EyeOffIcon,
   PencilIcon,
   RotateCcwIcon,
-  SearchIcon,
+  SparklesIcon,
   Trash2Icon,
 } from "lucide-react"
-import { type ComponentProps, useRef, useState } from "react"
+import { useRef, useState } from "react"
+import { RelativeTime } from "@/components/time"
 import {
+  countByStatus,
   filterAnswers,
-  formatDay,
   PAGE_SIZE,
   paginate,
   resultsSentence,
@@ -33,6 +50,7 @@ import {
   SOURCE_TEXT,
   type SortKey,
   STATUS_FILTERS,
+  STATUS_MEANING,
   STATUS_TEXT,
   type StatusFilter,
   sortAnswers,
@@ -41,23 +59,28 @@ import { DeleteAnswerDialog, EditAnswerDialog } from "./answer-dialogs"
 import { plainLabel, SafeText } from "./safe-text"
 import { useBank, useRowActions } from "./use-answers"
 
-const SELECT =
-  "h-8 w-full border border-input bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30 [&>option]:bg-popover [&>option]:text-popover-foreground"
+const STATUS_BADGE = {
+  confirmed: { variant: "secondary", icon: CheckIcon },
+  rejected: { variant: "destructive", icon: BanIcon },
+} as const
 
+/** Learned is the common state, so it is quiet text; the two a person decided are badges. */
 function StatusBadge({ status }: { status: Answer["status"] }) {
+  if (status === "learned") {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
+        <SparklesIcon aria-hidden="true" className="size-3" />
+        {STATUS_TEXT[status]}
+      </span>
+    )
+  }
+  const { variant, icon: Icon } = STATUS_BADGE[status]
   return (
-    <Badge
-      variant={status === "confirmed" ? "default" : "outline"}
-      className={cn(status === "rejected" && "border-destructive text-destructive")}
-    >
+    <Badge variant={variant}>
+      <Icon aria-hidden="true" />
       {STATUS_TEXT[status]}
     </Badge>
   )
-}
-
-function Day({ value }: { value: Date | null }) {
-  if (!value) return <span className="text-muted-foreground">Never</span>
-  return <time dateTime={value.toISOString()}>{formatDay(value)}</time>
 }
 
 interface Actions {
@@ -68,163 +91,187 @@ interface Actions {
 }
 
 /** Each button asks for one thing: Stop filling and Restore are separate intents, never one toggle that reads the cached status. */
-function RowActions({
+function RowActions({ answer, actions, busy }: { answer: Answer; actions: Actions; busy: boolean }) {
+  const name = plainLabel(answer.rawLabel)
+  const main =
+    answer.status === "rejected"
+      ? { text: "Restore", icon: <RotateCcwIcon data-icon="inline-start" />, run: actions.onRestore }
+      : { text: "Stop filling", icon: <BanIcon data-icon="inline-start" />, run: actions.onStop }
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={busy}
+        focusableWhenDisabled
+        aria-label={`${main.text}: ${name}`}
+        onClick={() => main.run(answer)}
+      >
+        {main.icon}
+        {main.text}
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          disabled={busy}
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              focusableWhenDisabled
+              aria-label={`More actions: ${name}`}
+              title="More"
+            />
+          }
+        >
+          <EllipsisIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuItem aria-label={`Edit: ${name}`} onClick={() => actions.onEdit(answer)}>
+            <PencilIcon />
+            Edit
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            aria-label={`Delete: ${name}`}
+            onClick={() => actions.onDelete(answer)}
+          >
+            <Trash2Icon />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
+const CELL = "whitespace-normal max-xl:p-0 md:max-xl:px-0"
+
+/** One set of rows: a table from `xl` up, stacked blocks below it. The roles keep the table semantics in both layouts. */
+function AnswerRow({
   answer,
   actions,
   busy,
-  compact,
+  viewStatus,
 }: {
   answer: Answer
   actions: Actions
   busy: boolean
-  compact: boolean
+  viewStatus: StatusFilter
 }) {
-  const name = plainLabel(answer.rawLabel)
-  const rejected = answer.status === "rejected"
-  const buttons: { text: string; icon: React.ReactNode; className?: string; run: () => void }[] = [
-    { text: "Edit", icon: <PencilIcon />, run: () => actions.onEdit(answer) },
-    rejected
-      ? { text: "Restore", icon: <RotateCcwIcon />, run: () => actions.onRestore(answer) }
-      : { text: "Stop filling", icon: <BanIcon />, run: () => actions.onStop(answer) },
-    {
-      text: "Delete",
-      icon: <Trash2Icon />,
-      className: "border-destructive/40 text-destructive hover:text-destructive",
-      run: () => actions.onDelete(answer),
-    },
-  ]
   return (
-    <div className="flex flex-wrap gap-2">
-      {buttons.map((button) => {
-        const props: ComponentProps<typeof Button> = {
-          variant: "outline",
-          size: compact ? "icon-sm" : "sm",
-          "aria-label": `${button.text}: ${name}`,
-          "aria-disabled": busy || undefined,
-          className: cn(button.className, "aria-disabled:pointer-events-none aria-disabled:opacity-50"),
-          onClick: button.run,
-        }
-        if (!compact) {
-          return (
-            <Button key={button.text} {...props}>
-              {button.icon}
-              {button.text}
-            </Button>
-          )
-        }
-        return (
-          <Tooltip key={button.text}>
-            <TooltipTrigger render={<Button {...props} />}>{button.icon}</TooltipTrigger>
-            <TooltipContent>{button.text}</TooltipContent>
-          </Tooltip>
-        )
-      })}
-    </div>
+    <TableRow
+      role="row"
+      aria-busy={busy}
+      className="max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:gap-x-3 max-xl:gap-y-1 max-xl:rounded-lg max-xl:border! max-xl:p-3"
+    >
+      <TableHead role="rowheader" scope="row" className={cn(CELL, "h-auto font-normal xl:px-3 xl:py-2")}>
+        <SafeText text={answer.rawLabel} lines={2} className="font-medium" />
+        <span className="block text-muted-foreground text-xs">{SOURCE_TEXT[answer.source]}</span>
+        {answer.sensitive === true && (
+          <span className="mt-0.5 flex items-center gap-1 text-muted-foreground text-xs">
+            <EyeOffIcon className="size-3 shrink-0" aria-hidden="true" />
+            Not filled any more: sensitive question
+          </span>
+        )}
+      </TableHead>
+      <TableCell role="cell" className={cn(CELL, "max-xl:col-span-2 max-xl:row-start-2")}>
+        <SafeText
+          text={answer.value}
+          lines={2}
+          max={300}
+          className={cn(answer.status === "rejected" && "text-muted-foreground line-through")}
+        />
+      </TableCell>
+      <TableCell role="cell" className={cn(CELL, "max-xl:col-start-2 max-xl:row-start-1 max-xl:justify-self-end")}>
+        {answer.status !== viewStatus && <StatusBadge status={answer.status} />}
+      </TableCell>
+      <TableCell
+        role="cell"
+        className={cn(CELL, "text-muted-foreground tabular-nums max-xl:row-start-3 max-xl:self-end xl:text-right")}
+      >
+        <span className="xl:hidden">Used </span>
+        {answer.timesUsed}
+        <span className="xl:hidden">{answer.timesUsed === 1 ? " time" : " times"}</span>
+      </TableCell>
+      <TableCell role="cell" className={cn(CELL, "text-muted-foreground tabular-nums max-xl:row-start-4")}>
+        {answer.timesCorrected === 0 ? (
+          <>
+            Never<span className="xl:hidden"> corrected</span>
+          </>
+        ) : (
+          <>
+            <span className="xl:hidden">Corrected </span>
+            {answer.timesCorrected} {answer.timesCorrected === 1 ? "time" : "times"}
+            {answer.lastCorrectedAt && (
+              <span className="text-xs xl:block">
+                <span className="xl:sr-only">, last </span>
+                <RelativeTime value={answer.lastCorrectedAt} />
+              </span>
+            )}
+          </>
+        )}
+      </TableCell>
+      <TableCell
+        role="cell"
+        className={cn(CELL, "max-xl:col-start-2 max-xl:row-span-2 max-xl:row-start-3 max-xl:self-end")}
+      >
+        <RowActions answer={answer} actions={actions} busy={busy} />
+      </TableCell>
+    </TableRow>
   )
 }
 
-function QuestionCell({ answer }: { answer: Answer }) {
+function AnswersTable({
+  rows,
+  actions,
+  pending,
+  viewStatus,
+}: {
+  rows: Answer[]
+  actions: Actions
+  pending: ReadonlySet<string>
+  viewStatus: StatusFilter
+}) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <SafeText text={answer.rawLabel} lines={2} className="font-medium text-sm" />
-      <span className="text-muted-foreground">{SOURCE_TEXT[answer.source]}</span>
-      {answer.sensitive === true && (
-        <span className="flex items-center gap-1 text-muted-foreground italic">
-          <EyeOffIcon className="size-3 shrink-0" aria-hidden="true" />
-          Not filled any more: sensitive question
-        </span>
-      )}
-    </div>
-  )
-}
-
-function ValueCell({ answer }: { answer: Answer }) {
-  return (
-    <SafeText
-      text={answer.value}
-      lines={3}
-      max={300}
-      className={cn(answer.status === "rejected" && "line-through decoration-muted-foreground")}
-    />
-  )
-}
-
-function AnswersTable({ rows, actions, pending }: { rows: Answer[]; actions: Actions; pending: ReadonlySet<string> }) {
-  return (
-    <div className="hidden xl:block">
-      <Table className="table-fixed">
-        <caption className="sr-only">Saved answers</caption>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col" className="w-1/4">
+    <div className="min-w-0 overflow-hidden xl:rounded-xl xl:border">
+      <Table role="table" className="max-xl:block xl:table-fixed">
+        <TableCaption className="sr-only">Saved answers</TableCaption>
+        <TableHeader role="rowgroup" className="max-xl:sr-only">
+          <TableRow role="row" className="bg-muted/50 hover:bg-muted/50 [&_th]:text-muted-foreground">
+            <TableHead role="columnheader" scope="col" className="w-7/25">
               Question
             </TableHead>
-            <TableHead scope="col" className="w-1/4">
+            <TableHead role="columnheader" scope="col">
               Answer
             </TableHead>
-            <TableHead scope="col" className="w-24">
-              Status
+            <TableHead role="columnheader" scope="col" className={viewStatus === "all" ? "w-28" : "w-0"}>
+              <span className={viewStatus === "all" ? undefined : "sr-only"}>Status</span>
             </TableHead>
-            <TableHead scope="col" className="w-14 text-right">
+            <TableHead role="columnheader" scope="col" className="w-16 text-right">
               Used
             </TableHead>
-            <TableHead scope="col" className="w-20 text-right">
+            <TableHead role="columnheader" scope="col" className="w-28">
               Corrected
             </TableHead>
-            <TableHead scope="col" className="w-28">
-              Last corrected
-            </TableHead>
-            <TableHead scope="col" className="w-32">
+            <TableHead role="columnheader" scope="col" className="w-42">
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody role="rowgroup" className="max-xl:grid max-xl:gap-2">
           {rows.map((answer) => (
-            <TableRow key={answer.id}>
-              <TableCell className="align-top whitespace-normal">
-                <QuestionCell answer={answer} />
-              </TableCell>
-              <TableCell className="align-top whitespace-normal">
-                <ValueCell answer={answer} />
-              </TableCell>
-              <TableCell className="align-top">
-                <StatusBadge status={answer.status} />
-              </TableCell>
-              <TableCell className="text-right align-top tabular-nums">{answer.timesUsed}</TableCell>
-              <TableCell className="text-right align-top tabular-nums">{answer.timesCorrected}</TableCell>
-              <TableCell className="align-top whitespace-normal">
-                <Day value={answer.lastCorrectedAt} />
-              </TableCell>
-              <TableCell className="align-top">
-                <RowActions answer={answer} actions={actions} busy={pending.has(answer.id)} compact />
-              </TableCell>
-            </TableRow>
+            <AnswerRow
+              key={answer.id}
+              answer={answer}
+              actions={actions}
+              busy={pending.has(answer.id)}
+              viewStatus={viewStatus}
+            />
           ))}
         </TableBody>
       </Table>
     </div>
-  )
-}
-
-function AnswerCards({ rows, actions, pending }: { rows: Answer[]; actions: Actions; pending: ReadonlySet<string> }) {
-  return (
-    <ul className="flex flex-col gap-3 xl:hidden" aria-label="Saved answers">
-      {rows.map((answer) => (
-        <li key={answer.id} className="flex flex-col gap-3 border p-3">
-          <div className="flex items-start justify-between gap-3">
-            <QuestionCell answer={answer} />
-            <StatusBadge status={answer.status} />
-          </div>
-          <ValueCell answer={answer} />
-          <p className="text-muted-foreground tabular-nums">
-            Used {answer.timesUsed} · Corrected {answer.timesCorrected} · Last corrected{" "}
-            <Day value={answer.lastCorrectedAt} />
-          </p>
-          <RowActions answer={answer} actions={actions} busy={pending.has(answer.id)} compact={false} />
-        </li>
-      ))}
-    </ul>
   )
 }
 
@@ -244,6 +291,7 @@ export function AnswerBank() {
   const view = paginate(filtered, page)
   const first = (view.page - 1) * PAGE_SIZE + 1
   const filtering = query.trim() !== "" || status !== "all"
+  const counts = countByStatus(all)
   const controls = !bank.isSuccess
 
   const actions: Actions = {
@@ -259,146 +307,141 @@ export function AnswerBank() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2 ref={heading} tabIndex={-1} id="answers-heading" className="outline-none">
-            Your answers
-          </h2>
-        </CardTitle>
-        <CardDescription>
-          Edit what skiffr fills, stop it filling an answer, or delete what it should forget.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <search className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative sm:flex-1">
-            <SearchIcon
-              className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              aria-label="Search questions"
-              className="pl-7"
-              placeholder="Search questions"
-              disabled={controls}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setPage(1)
-              }}
-            />
-          </div>
-          <div className="sm:w-40">
-            <select
-              aria-label="Filter by status"
-              className={SELECT}
-              disabled={controls}
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value as StatusFilter)
-                setPage(1)
-              }}
-            >
-              {STATUS_FILTERS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="sm:w-44">
-            <select
-              aria-label="Sort by"
-              className={SELECT}
-              disabled={controls}
-              value={sort}
-              onChange={(event) => {
-                setSort(event.target.value as SortKey)
-                setPage(1)
-              }}
-            >
+    <section aria-labelledby="answers-heading" className="grid min-w-0 grid-cols-1 gap-3 text-sm">
+      <h2 ref={heading} tabIndex={-1} id="answers-heading" className="sr-only outline-none">
+        Saved answers
+      </h2>
+      <search className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1 rounded-lg border-0 bg-muted p-1">
+          <legend className="sr-only">Filter by status</legend>
+          {STATUS_FILTERS.map((option) => {
+            const current = status === option.value
+            const count = option.value === "all" ? all.length : counts[option.value]
+            return (
+              <Button
+                key={option.value}
+                variant="ghost"
+                size="sm"
+                className={current ? "border-border-strong bg-background hover:bg-background" : "text-muted-foreground"}
+                aria-pressed={current}
+                disabled={controls}
+                onClick={() => {
+                  setStatus(option.value)
+                  setPage(1)
+                }}
+              >
+                {option.label}
+                <span className="font-normal text-muted-foreground tabular-nums">{bank.data ? count : "–"}</span>
+              </Button>
+            )
+          })}
+        </fieldset>
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          <Input
+            type="search"
+            aria-label="Search questions"
+            className="w-full sm:w-64"
+            placeholder="Search questions"
+            disabled={controls}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setPage(1)
+            }}
+          />
+          <Select
+            items={SORTS}
+            value={sort}
+            disabled={controls}
+            onValueChange={(value) => {
+              if (value) setSort(value)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger aria-label="Sort by" className="max-w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end" className="w-auto">
               {SORTS.map((option) => (
-                <option key={option.value} value={option.value}>
+                <SelectItem key={option.value} value={option.value}>
                   {option.label}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-          </div>
-        </search>
+            </SelectContent>
+          </Select>
+        </div>
+      </search>
+      {status !== "all" && <p className="text-muted-foreground">{STATUS_MEANING[status]}</p>}
 
-        <p role="status" className="sr-only">
-          {bank.isSuccess ? resultsSentence(filtered.length, all.length, sort) : ""}
-        </p>
+      <p role="status" className="sr-only">
+        {bank.isSuccess ? resultsSentence(filtered.length, all.length, sort) : ""}
+      </p>
 
-        {bank.isPending ? (
-          <div className="flex flex-col gap-2" aria-busy="true">
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : bank.error ? (
-          <Alert variant="destructive">
-            <AlertTitle>Could not load your answers</AlertTitle>
-            <AlertDescription className="flex flex-wrap items-center gap-2">
-              {errorMessage(bank.error)}
-              <Button size="sm" variant="outline" disabled={bank.isFetching} onClick={() => bank.refetch()}>
-                Try again
+      {bank.isPending ? (
+        <div className="flex flex-col gap-2" aria-busy="true">
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      ) : bank.error ? (
+        <Alert variant="destructive">
+          <AlertTitle>Could not load your answers</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            {errorMessage(bank.error)}
+            <Button size="sm" variant="outline" disabled={bank.isFetching} onClick={() => bank.refetch()}>
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : all.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>No answers yet</EmptyTitle>
+            <EmptyDescription>
+              skiffr saves an answer when you correct a filled field. You can also add one yourself.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : filtered.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>No answers match</EmptyTitle>
+            <EmptyDescription>Try another search or status.</EmptyDescription>
+          </EmptyHeader>
+          {filtering && (
+            <Button variant="outline" size="sm" onClick={reset}>
+              Clear filters
+            </Button>
+          )}
+        </Empty>
+      ) : (
+        <>
+          <AnswersTable rows={view.rows} actions={actions} pending={rows.pending} viewStatus={status} />
+          <nav aria-label="Answer pages" className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-muted-foreground tabular-nums">
+              {first}-{first + view.rows.length - 1} of {filtered.length}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={view.page <= 1} onClick={() => setPage(view.page - 1)}>
+                <ChevronLeftIcon data-icon="inline-start" />
+                Previous
               </Button>
-            </AlertDescription>
-          </Alert>
-        ) : all.length === 0 ? (
-          <Empty className="border">
-            <EmptyHeader>
-              <EmptyTitle>No answers yet</EmptyTitle>
-              <EmptyDescription>
-                skiffr saves an answer when you correct a filled field. You can also add one yourself.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : filtered.length === 0 ? (
-          <Empty className="border">
-            <EmptyHeader>
-              <EmptyTitle>No answers match</EmptyTitle>
-              <EmptyDescription>Try another search or status.</EmptyDescription>
-            </EmptyHeader>
-            {filtering && (
-              <Button variant="outline" size="sm" onClick={reset}>
-                Clear filters
+              <span className="text-muted-foreground tabular-nums">
+                Page {view.page} of {view.pages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={view.page >= view.pages}
+                onClick={() => setPage(view.page + 1)}
+              >
+                Next
+                <ChevronRightIcon data-icon="inline-end" />
               </Button>
-            )}
-          </Empty>
-        ) : (
-          <>
-            <AnswersTable rows={view.rows} actions={actions} pending={rows.pending} />
-            <AnswerCards rows={view.rows} actions={actions} pending={rows.pending} />
-            <nav aria-label="Answer pages" className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-muted-foreground tabular-nums">
-                {first}-{first + view.rows.length - 1} of {filtered.length}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" disabled={view.page <= 1} onClick={() => setPage(view.page - 1)}>
-                  <ChevronLeftIcon data-icon="inline-start" />
-                  Previous
-                </Button>
-                <span className="text-muted-foreground tabular-nums">
-                  Page {view.page} of {view.pages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={view.page >= view.pages}
-                  onClick={() => setPage(view.page + 1)}
-                >
-                  Next
-                  <ChevronRightIcon data-icon="inline-end" />
-                </Button>
-              </div>
-            </nav>
-          </>
-        )}
-      </CardContent>
+            </div>
+          </nav>
+        </>
+      )}
       <EditAnswerDialog answer={editing} onClose={() => setEditing(null)} />
       <DeleteAnswerDialog
         answer={deleting}
@@ -409,6 +452,6 @@ export function AnswerBank() {
           requestAnimationFrame(() => heading.current?.focus())
         }}
       />
-    </Card>
+    </section>
   )
 }

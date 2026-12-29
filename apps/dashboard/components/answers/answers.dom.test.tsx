@@ -89,6 +89,7 @@ test("two quick clicks on Stop filling send one request and the answer ends reje
   const button = stop()
   expect(button).not.toBeNull()
   await act(async () => button?.click())
+  await wait(20)
   // the optimistic update has already swapped the button for Restore: the next click must not turn into a keep
   const restore = host.querySelector<HTMLButtonElement>('[aria-label^="Restore"]')
   expect(restore).not.toBeNull()
@@ -127,8 +128,31 @@ test("a saved answer whose question is now private stays listed with a note and 
   const notes = Array.from(host.querySelectorAll("span")).filter((node) =>
     node.textContent?.includes("Not filled any more: sensitive question"),
   )
-  expect(notes).toHaveLength(2) // one in the table, one in the card list; both drawn for the sensitive row only
-  for (const note of notes) expect(note.closest("tr, li")?.textContent).toContain("Do you consent")
+  expect(notes).toHaveLength(1)
+  for (const note of notes) expect(note.closest("tr")?.textContent).toContain("Do you consent")
   expect(host.textContent).toContain("Notice period")
-  expect(host.querySelector('[aria-label^="Delete: Do you consent"]')).not.toBeNull()
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label^="More actions: Do you consent"]')?.click())
+  await wait(20)
+  expect(document.querySelector('[aria-label^="Delete: Do you consent"]')).not.toBeNull()
+})
+
+test("every suggestion offers Keep and Stop filling, a long list is cut, and an empty one leaves nothing behind", async () => {
+  const kinds = ["keep", "flip_flop", "cleared", "stale"] as const
+  const suggestions = kinds.map((kind, i) => ({
+    kind,
+    answer: answer({ id: `00000000-0000-4000-8000-00000000001${i}`, rawLabel: `Question ${i}` }),
+    count: 3,
+  }))
+  const key = orpc.learning.suggestions.queryKey()
+  await mount(<SuggestionsPanel />, (client) => client.setQueryData(key, suggestions))
+  const labels = (li: Element) => Array.from(li.querySelectorAll("button"), (button) => button.textContent)
+  const rows = Array.from(host.querySelectorAll("li"))
+  expect(rows).toHaveLength(3)
+  for (const row of rows) expect(labels(row).slice(-2)).toEqual(["Keep", "Stop filling"])
+  expect(host.textContent).toContain("Show 1 more")
+
+  await act(async () => root?.unmount())
+  host.remove()
+  await mount(<SuggestionsPanel />, (client) => client.setQueryData(key, []))
+  expect(host.innerHTML).toBe("")
 })
