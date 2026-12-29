@@ -26,8 +26,8 @@ export function Learning() {
   return (
     <section className="border-b" aria-labelledby="learning">
       <RowIntro id="learning" title="Correct an answer once.">
-        When you change a short answer after a fill, skiffr uses your version for that question next time. Sensitive
-        fields are never saved. You can read, change or delete every answer in the dashboard.
+        When you change a short answer after a fill, skiffr uses your version for that question next time. Fields it
+        recognizes as sensitive are not saved. You can read, change or delete every answer in the dashboard.
       </RowIntro>
       <ol className="grid border-t md:grid-cols-3 md:divide-x max-md:divide-y">
         {STEPS.map((step) => (

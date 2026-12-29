@@ -23,7 +23,10 @@ export function SiteHeader() {
         aria-label="Main"
         className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between border-x text-sm"
       >
-        <a href="/" className="flex h-full items-center gap-2.5 px-4 font-heading font-semibold text-base lg:px-12">
+        <a
+          href="/"
+          className="flex h-full items-center gap-2.5 px-6 font-heading font-semibold text-base max-sm:px-4 lg:px-12"
+        >
           <Mark />
           {SITE.name}
         </a>
