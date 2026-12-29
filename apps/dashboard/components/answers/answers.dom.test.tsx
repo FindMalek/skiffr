@@ -89,6 +89,8 @@ test("two quick clicks on Stop filling send one request and the answer ends reje
   const button = stop()
   expect(button).not.toBeNull()
   await act(async () => button?.click())
+  // the cache notifies on a timer; the server answers after 100ms, so this still sees the optimistic state
+  await wait(20)
   // the optimistic update has already swapped the button for Restore: the next click must not turn into a keep
   const restore = host.querySelector<HTMLButtonElement>('[aria-label^="Restore"]')
   expect(restore).not.toBeNull()
