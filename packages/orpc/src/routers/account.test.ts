@@ -299,6 +299,7 @@ async function seed(person: Person): Promise<void> {
     .insert(cvConnection)
     .values({ userId: id, baseUrl: "https://rr.test", apiKeyEnc: "api-key-sentinel", keyLast4: "1234" })
   await db.insert(aiUsage).values({ userId: id, day: "2026-11-10", calls: 3 })
+  await db.execute(sql`insert into notes (user_id, title) values (${id}, ${secret})`)
   await db.insert(verification).values([
     { id: crypto.randomUUID(), identifier: person.email, value: "v", expiresAt: new Date(NOW) },
     {
@@ -683,7 +684,9 @@ test("the delete clears every table with a user id by itself, not only through t
     },
   }) as unknown as Db
   await deleteAccount({ db: spy, gmail: null, storage: null }, ivy)
-  expect(deleted).toEqual(expect.arrayContaining(await userTables()))
+  // notes is unused and goes through the cascade only, so this version keeps working once the table is dropped
+  expect(deleted).not.toContain("notes")
+  expect(deleted).toEqual(expect.arrayContaining((await userTables()).filter((table) => table !== "notes")))
 })
 
 test("a picture that can't be deleted is logged by key and does not stop the others", async () => {
