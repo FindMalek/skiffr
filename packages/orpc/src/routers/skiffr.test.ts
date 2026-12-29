@@ -470,7 +470,7 @@ test("a call adds at most 20 verdict rows and a user at most 200 a day", async (
 test("writing a verdict deletes rows past their 90 days, at most once an hour", async () => {
   resetVerdictPrune()
   try {
-    const old = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000)
+    const old = new Date(NOW.getTime() - 100 * 24 * 60 * 60 * 1000)
     await db.insert(sensitiveVerdict).values([
       { key: "old-1", category: "religion", policyVersion: 1, createdAt: old },
       { key: "old-2", category: "religion", policyVersion: 1, createdAt: old },
