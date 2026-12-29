@@ -25,6 +25,13 @@ export function docsHref(slug = ""): string {
   return `${repoUrl()}/blob/main/apps/docs/content/docs/${slug || "index"}.mdx`
 }
 
+/** The dashboard's sign in, or null when a production deploy does not name one. */
+export function signInHref(): string | null {
+  const url = process.env.DASHBOARD_URL
+  if (url) return `${url.replace(/\/$/, "")}/sign-in`
+  return process.env.NODE_ENV === "production" ? null : "http://localhost:3002/sign-in"
+}
+
 /** Previews and local runs stay out of search results. */
 export function isIndexable(): boolean {
   return !process.env.DEPLOY_ENV?.startsWith("pr-") && new URL(siteUrl()).hostname !== "localhost"

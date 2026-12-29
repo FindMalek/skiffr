@@ -1,0 +1,29 @@
+import { Button } from "@skiffr/ui/components/button"
+import { cn } from "@skiffr/ui/lib/utils"
+import { docsHref } from "@/lib/seo"
+import { InstallCommand } from "./install-command"
+import styles from "./landing.module.css"
+
+export function Closing() {
+  return (
+    <section aria-labelledby="install" className="relative">
+      <div aria-hidden className={cn("pointer-events-none absolute inset-0", styles.grid)} />
+      <div className="relative flex flex-col items-center gap-7 px-6 py-24 text-center lg:py-32">
+        <h2
+          id="install"
+          className="max-w-3xl text-balance font-heading font-semibold text-4xl tracking-tight lg:text-6xl/[1.05]"
+        >
+          Set it up before your next application.
+        </h2>
+        <p className="max-w-xl text-balance text-lg text-muted-foreground leading-relaxed">
+          One command starts the database, the api and the dashboard with Docker. Then load the extension and connect
+          it.
+        </p>
+        <InstallCommand />
+        <Button variant="link" render={<a href={docsHref("install")} />} nativeButton={false}>
+          Read the install guide
+        </Button>
+      </div>
+    </section>
+  )
+}

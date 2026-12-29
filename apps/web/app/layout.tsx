@@ -10,11 +10,11 @@ import { fontVariables } from "./fonts"
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: `${SITE.name} | Job application autofill that learns`, template: `%s | ${SITE.name}` },
+  title: { default: SITE.title, template: `%s | ${SITE.name}` },
   description: SITE.tagline,
   alternates: { canonical: "./" },
   openGraph: {
-    title: `${SITE.name} | Job application autofill that learns`,
+    title: SITE.title,
     description: SITE.tagline,
     type: "website",
     siteName: SITE.name,
@@ -30,13 +30,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="relative flex min-h-full flex-col bg-background text-foreground">
         <Script src="/analytics.js" strategy="afterInteractive" />
         <ThemeProvider>
-          <QueryProvider>
-            <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-              <div className="absolute inset-x-0 top-0 h-128 bg-glow" />
-              <div className="absolute inset-0 bg-dots" />
-            </div>
-            {children}
-          </QueryProvider>
+          <QueryProvider>{children}</QueryProvider>
         </ThemeProvider>
       </body>
     </html>

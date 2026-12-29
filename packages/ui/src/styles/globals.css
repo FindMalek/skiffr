@@ -171,21 +171,6 @@
   }
 }
 
-/* Landing backdrop: a soft glow in the preset's primary color over a dotted screen, fading into the background. */
-@utility bg-glow {
-  background: radial-gradient(
-    ellipse 70% 55% at 50% -5%,
-    color-mix(in oklch, var(--primary) 16%, transparent),
-    transparent
-  );
-}
-
-@utility bg-dots {
-  background-image: radial-gradient(color-mix(in oklch, var(--foreground) 14%, transparent) 1px, transparent 1px);
-  background-size: 14px 14px;
-  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black, transparent 75%);
-}
-
 @keyframes caret-blink {
   0%,
   49% {

@@ -1,10 +1,10 @@
 import { connection } from "next/server"
-import { Features } from "@/components/features"
+import { Closing } from "@/components/closing"
 import { Hero } from "@/components/hero"
-import { HowItWorks } from "@/components/how-it-works"
 import { JsonLd } from "@/components/json-ld"
-import { OpenSource } from "@/components/open-source"
+import { Learning } from "@/components/learning"
 import { PrivacySection } from "@/components/privacy-section"
+import { QueueSection } from "@/components/queue-section"
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
 import { websiteJsonLd } from "@/lib/seo"
@@ -22,12 +22,12 @@ export default async function HomePage() {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="main" className="flex-1">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 border-x">
         <Hero />
-        <HowItWorks />
-        <Features />
+        <Learning />
+        <QueueSection />
         <PrivacySection />
-        <OpenSource />
+        <Closing />
       </main>
       <SiteFooter />
     </div>

@@ -2,7 +2,6 @@ import { StarIcon } from "lucide-react"
 import { getRepo } from "@/lib/api"
 import { repoUrl } from "@/lib/seo"
 import { SITE } from "@/lib/site"
-import { ThemeToggle } from "./theme-toggle"
 
 function GithubMark({ className }: { className?: string }) {
   return (
@@ -15,10 +14,10 @@ function GithubMark({ className }: { className?: string }) {
 export async function SiteFooter() {
   const repo = await getRepo()
   return (
-    <footer className="w-full border-t py-3.5">
-      <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-3 px-4 font-mono text-xs sm:flex-row sm:px-6">
+    <footer className="w-full border-t">
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-3 border-x px-6 py-5 text-sm sm:flex-row lg:px-12">
         <span className="text-muted-foreground">
-          <span className="font-medium text-foreground">{SITE.name}</span> · {SITE.license}
+          <span className="font-medium text-foreground">{SITE.name}</span>, {SITE.license}
         </span>
         <span className="flex items-center gap-3">
           <a
@@ -37,7 +36,6 @@ export async function SiteFooter() {
               </span>
             )}
           </a>
-          <ThemeToggle />
         </span>
       </div>
     </footer>

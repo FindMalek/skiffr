@@ -1,8 +1,10 @@
 /** Everything the landing page says about the project, in one place. */
 export const SITE = {
   name: "skiffr",
-  tagline: "Open-source job application autofill that learns from your corrections. Self-hosted, early development.",
-  badge: "early development",
+  title: "skiffr | Job application autofill that learns",
+  tagline:
+    "An open-source Chrome extension that fills job applications from your own profile, learns from what you fix and leaves submit to you.",
+  install: "curl -fsSL https://raw.githubusercontent.com/FindMalek/skiffr/main/install.sh | sh",
   repo: "https://github.com/FindMalek/skiffr",
   license: "MIT License",
   /** Colors of the social card (opengraph-image), filled from the preset. Any hex works. */
