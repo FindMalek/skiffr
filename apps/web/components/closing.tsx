@@ -1,11 +1,10 @@
 import { buttonVariants } from "@skiffr/ui/components/button"
 import { cn } from "@skiffr/ui/lib/utils"
-import { docsHref, signInHref } from "@/lib/seo"
+import { docsHref, HOSTED_SIGN_UP } from "@/lib/seo"
 import { InstallCommand } from "./install-command"
 import styles from "./landing.module.css"
 
 export function Closing() {
-  const signIn = signInHref()
   return (
     <section aria-labelledby="install" className="relative">
       <div aria-hidden className={cn("pointer-events-none absolute inset-0", styles.grid)} />
@@ -24,16 +23,14 @@ export function Closing() {
         <a href={docsHref("install")} className={cn(buttonVariants({ variant: "link" }))}>
           Read the install guide
         </a>
-        {signIn && (
           <p className="max-w-xl text-balance text-muted-foreground text-sm">
             There is also a{" "}
-            <a href={signIn} className="text-foreground underline underline-offset-4">
+            <a href={HOSTED_SIGN_UP} className="text-foreground underline underline-offset-4">
               hosted instance
             </a>{" "}
             to try it on. It is the maintainer&apos;s own server, so what you enter is stored there. For your real
             search, run your own.
           </p>
-        )}
       </div>
     </section>
   )

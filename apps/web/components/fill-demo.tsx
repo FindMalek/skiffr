@@ -15,7 +15,7 @@ const FIELDS: DemoField[] = [
   { label: "Are you open to working from Denver two days a week?", value: "Yes", at: 3.5, check: true, wide: true },
 ]
 
-const TOAST = "absolute right-5 w-72 rounded-lg border bg-popover p-4 text-popover-foreground text-sm shadow-lg"
+const TOAST = "absolute right-5 left-5 sm:left-auto sm:w-72 rounded-lg border bg-popover p-4 text-popover-foreground text-sm shadow-lg"
 
 export function FillDemo() {
   const [run, setRun] = useState(0)
@@ -53,7 +53,7 @@ export function FillDemo() {
           <span className="mt-8 inline-flex h-10 items-center border border-input px-5 text-muted-foreground text-sm">
             Submit application
           </span>
-          <div className={cn(TOAST, "top-5", styles.ask)}>
+          <div className={cn(TOAST, "bottom-5 sm:top-5 sm:bottom-auto", styles.ask)}>
             <p className="font-medium">Autofill this application?</p>
             <p className="mt-3 flex gap-2">
               <span className={cn("rounded-md bg-primary px-3 py-1.5 text-primary-foreground", styles.press)}>Yes</span>

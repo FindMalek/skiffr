@@ -25,6 +25,9 @@ export function docsHref(slug = ""): string {
   return `${repoUrl()}/blob/main/apps/docs/content/docs/${slug || "index"}.mdx`
 }
 
+/** The public instance, the same on every self-hosted copy of this page. */
+export const HOSTED_SIGN_UP = "https://dashboard.skiffr.findmalek.engineer/sign-up"
+
 export function signInHref(): string | null {
   const url = process.env.DASHBOARD_URL
   if (url) return `${url.replace(/\/$/, "")}/sign-in`
