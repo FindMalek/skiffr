@@ -457,10 +457,22 @@ function Body({ job, onClose }: { job: Job; onClose: () => void }) {
 }
 
 /** Tailors the base resume to a queued job: paste the posting, read every change and the keyword score, then make the copy. Nothing is written until the last button. */
-export function TailorDialog({ job, onClose }: { job: Job | null; onClose: () => void }) {
+export function TailorDialog({
+  job,
+  onClose,
+  finalFocus,
+}: {
+  job: Job | null
+  onClose: () => void
+  finalFocus?: () => HTMLElement | true
+}) {
   return (
     <Dialog open={job !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent onKeyDown={keepFocusInside} className="max-h-11/12 w-full gap-4 overflow-y-auto sm:max-w-3xl">
+      <DialogContent
+        finalFocus={finalFocus}
+        onKeyDown={keepFocusInside}
+        className="max-h-11/12 w-full gap-4 overflow-y-auto sm:max-w-3xl"
+      >
         {job && (
           <>
             <DialogHeader>

@@ -25,7 +25,7 @@ import { useMounted } from "@/lib/use-mounted"
 
 // Mounted in the browser only: on the server this query would exist before the page's prefetched copy, which is then ignored.
 function QueuedCount() {
-  const { data } = useQuery({ ...orpc.jobs.counts.queryOptions(), staleTime: 30_000 })
+  const { data } = useQuery({ ...orpc.jobs.counts.queryOptions(), staleTime: 30_000, refetchOnWindowFocus: true })
   if (!data?.status.queued) return null
   return (
     <SidebarMenuBadge>

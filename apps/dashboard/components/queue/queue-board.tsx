@@ -97,7 +97,7 @@ function OpenNext({ disabled }: { disabled: boolean }) {
   return (
     <Button disabled={disabled || !shown} onClick={open} className="min-w-0 max-w-full">
       <ExternalLinkIcon data-icon="inline-start" />
-      <span className="truncate">
+      <span className="relative truncate">
         {shown ? `Open next: ${displayText(shown.company, 24)}` : "Open next"}
         {shown && <span className="sr-only">, {displayText(shown.title, 32)}</span>}
       </span>
@@ -152,19 +152,22 @@ export function QueueBoard() {
     setSelected((prev) => new Set([...prev].filter((id) => !ids.includes(id))))
   }, [])
 
-  const askConfirm = useCallback((next: Exclude<Confirm, null>) => {
-    trigger.current = document.activeElement
+  const askConfirm = useCallback((next: Exclude<Confirm, null>, from?: HTMLElement | null) => {
+    trigger.current = from ?? document.activeElement
     setConfirm(next)
   }, [])
 
   const onAction: OnAction = useCallback(
-    (action, job) => {
-      if (action === "tailor") return setTailoring(job)
+    (action, job, from) => {
+      if (action === "tailor") {
+        trigger.current = from ?? document.activeElement
+        return setTailoring(job)
+      }
       parkFocus.current = true
       if (action === "skip") void actions.skip([job.id])
       else if (action === "restore") void actions.restore([job.id])
       else if (action === "applied") askConfirm({ kind: "applied", job })
-      else askConfirm({ kind: "remove", ids: [job.id], job })
+      else askConfirm({ kind: "remove", ids: [job.id], job }, from)
     },
     [askConfirm, actions.skip, actions.restore],
   )
@@ -407,7 +410,7 @@ export function QueueBoard() {
         </section>
       </div>
 
-      <TailorDialog job={tailoring} onClose={() => setTailoring(null)} />
+      <TailorDialog job={tailoring} onClose={() => setTailoring(null)} finalFocus={finalFocus} />
 
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent finalFocus={finalFocus}>

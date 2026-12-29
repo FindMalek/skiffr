@@ -31,13 +31,13 @@ import {
   SkipForwardIcon,
   Trash2Icon,
 } from "lucide-react"
-import { memo } from "react"
+import { memo, useRef } from "react"
 import { RelativeTime } from "@/components/time"
 import { type JobStatus, jobName, STATUS_LABEL, type StatusFilter, sourceLabel } from "@/lib/queue"
 import { JobHost, JobLink, SafeText } from "./job-text"
 
 export type RowAction = "skip" | "restore" | "applied" | "remove" | "tailor"
-export type OnAction = (action: RowAction, job: Job) => void
+export type OnAction = (action: RowAction, job: Job, from?: HTMLElement | null) => void
 
 const STATUS_ICON: Record<JobStatus, typeof ClockIcon> = {
   queued: ClockIcon,
@@ -68,6 +68,7 @@ const ICON_BUTTON = { variant: "ghost", size: "icon-sm" } as const
 
 function RowActions({ job, busy, onAction }: { job: Job; busy: boolean; onAction: OnAction }) {
   const name = jobName(job)
+  const more = useRef<HTMLButtonElement>(null)
   return (
     <div className="flex items-center justify-end gap-1">
       <JobLink
@@ -115,17 +116,18 @@ function RowActions({ job, busy, onAction }: { job: Job; busy: boolean; onAction
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={busy}
+          ref={more}
           render={<Button {...ICON_BUTTON} focusableWhenDisabled aria-label={`More actions: ${name}`} title="More" />}
         >
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuItem onClick={() => onAction("tailor", job)}>
+          <DropdownMenuItem onClick={() => onAction("tailor", job, more.current)}>
             <FileUserIcon />
             Tailor CV
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => onAction("remove", job)}>
+          <DropdownMenuItem variant="destructive" onClick={() => onAction("remove", job, more.current)}>
             <Trash2Icon />
             Remove
           </DropdownMenuItem>
@@ -178,18 +180,15 @@ const JobRow = memo(function JobRow(props: RowProps) {
       <TableHead
         role="rowheader"
         scope="row"
-        className="h-auto max-w-36 truncate p-2 font-medium max-xl:order-6 max-xl:max-w-48 max-xl:p-0 max-xl:font-normal max-xl:text-muted-foreground"
+        className="h-auto truncate p-2 font-medium max-xl:order-6 max-xl:max-w-48 max-xl:p-0 max-xl:font-normal max-xl:text-muted-foreground"
       >
         <SafeText value={job.company} max={40} />
       </TableHead>
-      <TableCell
-        role="cell"
-        className="max-w-72 max-xl:order-2 max-xl:min-w-0 max-xl:flex-1 max-xl:p-0 max-xl:font-medium"
-      >
+      <TableCell role="cell" className="max-xl:order-2 max-xl:min-w-0 max-xl:flex-1 max-xl:p-0 max-xl:font-medium">
         <SafeText value={job.title} max={90} className="block truncate max-xl:whitespace-normal max-xl:break-words" />
         <JobHost url={job.url} className="block truncate text-muted-foreground text-xs" />
       </TableCell>
-      <TableCell role="cell" className="max-w-40 text-muted-foreground max-xl:order-7 max-xl:p-0">
+      <TableCell role="cell" className="max-xl:max-w-40 text-muted-foreground max-xl:order-7 max-xl:p-0">
         <SafeText value={sourceLabel(job.source)} max={24} className="block truncate" />
       </TableCell>
       <TableCell role="cell" className="text-muted-foreground max-xl:order-8 max-xl:p-0">
@@ -228,11 +227,11 @@ export function JobList({ rows, selected, busy, onSelect, onAction, caption, vie
   const all = rows.length > 0 && rows.every((row) => selected.has(row.id))
   return (
     <div className="min-w-0 overflow-hidden xl:rounded-xl xl:border" data-view="jobs">
-      <Table role="table" className="max-xl:block">
+      <Table role="table" className="max-xl:block xl:table-fixed">
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader role="rowgroup" className="max-xl:sr-only">
           <TableRow role="row" className="bg-muted/50 hover:bg-muted/50 [&_th]:text-muted-foreground">
-            <TableHead role="columnheader" scope="col" className="w-8">
+            <TableHead role="columnheader" scope="col" className="w-10">
               <input
                 type="checkbox"
                 className="size-4 accent-primary max-xl:hidden"
@@ -241,22 +240,22 @@ export function JobList({ rows, selected, busy, onSelect, onAction, caption, vie
                 onChange={() => onSelectAll(!all)}
               />
             </TableHead>
-            <TableHead role="columnheader" scope="col">
+            <TableHead role="columnheader" scope="col" className="w-40">
               Company
             </TableHead>
             <TableHead role="columnheader" scope="col">
               Role and site
             </TableHead>
-            <TableHead role="columnheader" scope="col">
+            <TableHead role="columnheader" scope="col" className="w-36">
               Source
             </TableHead>
-            <TableHead role="columnheader" scope="col">
+            <TableHead role="columnheader" scope="col" className="w-24">
               Queued
             </TableHead>
-            <TableHead role="columnheader" scope="col">
+            <TableHead role="columnheader" scope="col" className={viewStatus === "all" ? "w-28" : "w-4"}>
               <span className={viewStatus === "all" ? undefined : "sr-only"}>Status</span>
             </TableHead>
-            <TableHead role="columnheader" scope="col" className="text-right">
+            <TableHead role="columnheader" scope="col" className="w-52 text-right">
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>

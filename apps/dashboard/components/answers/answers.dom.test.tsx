@@ -156,3 +156,28 @@ test("every suggestion offers Keep and Stop filling, a long list is cut, and an 
   await mount(<SuggestionsPanel />, (client) => client.setQueryData(key, []))
   expect(host.innerHTML).toBe("")
 })
+
+test("each suggestion button sends its own decision and Dismiss only hides the card", async () => {
+  const suggestion = { kind: "keep" as const, answer: answer(), count: 3 }
+  const sent: unknown[] = []
+  rpc.handler = async ({ path, input }) => {
+    if (path === "learning/resolveSuggestion") sent.push((input as { decision: string }).decision)
+    return path === "learning/suggestions" ? [suggestion] : suggestion.answer
+  }
+  const press = async (label: string) => {
+    await mount(<SuggestionsPanel />, (client) =>
+      client.setQueryData(orpc.learning.suggestions.queryKey(), [suggestion]),
+    )
+    await act(async () => host.querySelector<HTMLButtonElement>(`[aria-label^="${label}: "]`)?.click())
+    await wait(20)
+    const left = host.querySelectorAll("li").length
+    await act(async () => root?.unmount())
+    host.remove()
+    return left
+  }
+  await press("Keep")
+  await press("Stop filling")
+  expect(sent).toEqual(["keep", "reject"])
+  expect(await press("Dismiss")).toBe(0)
+  expect(sent).toHaveLength(2)
+})

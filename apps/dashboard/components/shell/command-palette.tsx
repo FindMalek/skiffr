@@ -115,6 +115,7 @@ export function CommandPalette({
         else if (result.state === "stopped")
           toast.error("The sync stopped early. See Job sources in settings.", { id: SYNC_TOAST })
         else toast.success(result.jobsAdded > 0 ? `Added ${result.jobsAdded} jobs` : "Nothing new", { id: SYNC_TOAST })
+        if (result.state !== "busy") void queryClient.invalidateQueries({ queryKey: orpc.jobs.key() })
         return queryClient.invalidateQueries({ queryKey: orpc.gmail.key() })
       },
       onError: (error) => toast.error(errorMessage(error), { id: SYNC_TOAST }),
