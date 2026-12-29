@@ -9,7 +9,6 @@ import {
   WeekSkeleton,
 } from "@/components/today/today-view"
 
-/** Shown only until the header's name is known; the sections then have their own fallbacks. */
 export default function Loading() {
   return (
     <>

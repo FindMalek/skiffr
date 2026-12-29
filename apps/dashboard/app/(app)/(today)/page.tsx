@@ -1,6 +1,6 @@
 import { firstName } from "@skiffr/common/utils"
 import type { Metadata } from "next"
-import { Suspense } from "react"
+import { cache, Suspense } from "react"
 import { PageHeader } from "@/components/page-header"
 import { RetryButton } from "@/components/settings/retry-button"
 import {
@@ -26,17 +26,35 @@ import { call } from "@/lib/api"
 
 export const metadata: Metadata = { title: "Today" }
 
-/**
- * The name is the only thing the header needs. If that call fails the page keeps its header and sections, with a
- * retry, and each section still loads or fails on its own.
- */
-export default async function TodayPage() {
-  const me = await settle(() => call((api) => api.me.get()))
+const GREETING_FALLBACK = "What to do next."
+
+const loadAccount = cache(() => settle(() => call((api) => api.me.get())))
+
+async function Greeting() {
+  const me = await loadAccount()
+  return me.ok ? `Hello ${firstName(me.value.name)}.` : GREETING_FALLBACK
+}
+
+async function AccountError() {
+  const me = await loadAccount()
+  return me.ok ? null : <ErrorBox what="your account" retry={<RetryButton />} />
+}
+
+export default function TodayPage() {
   return (
     <>
-      <PageHeader title="Today" description={me.ok ? `Hello ${firstName(me.value.name)}.` : undefined} />
+      <PageHeader
+        title="Today"
+        description={
+          <Suspense fallback={GREETING_FALLBACK}>
+            <Greeting />
+          </Suspense>
+        }
+      />
       <TodayLayout>
-        {!me.ok && <ErrorBox what="your account" retry={<RetryButton />} />}
+        <Suspense fallback={null}>
+          <AccountError />
+        </Suspense>
         <Suspense fallback={<SetupSkeleton />}>
           <SetupSection />
         </Suspense>
