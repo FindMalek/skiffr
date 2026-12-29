@@ -4,25 +4,15 @@ import { Section } from "@skiffr/ui/components/section"
 import { SegmentedControl, SegmentedControlItem } from "@skiffr/ui/components/segmented-control"
 import { Switch } from "@skiffr/ui/components/switch"
 import { useTheme } from "next-themes"
-import { useId, useSyncExternalStore } from "react"
+import { useId } from "react"
 import { useShortcutsEnabled, writeShortcutsEnabled } from "@/lib/shortcuts-setting"
+import { useMounted } from "@/lib/use-mounted"
 
 const THEMES = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ] as const
-
-const noSubscription = () => () => {}
-
-/** The theme is only known in the browser, so the server markup and the first client render leave the choice empty. */
-function useMounted(): boolean {
-  return useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  )
-}
 
 export function AppearanceSettings() {
   const { theme, resolvedTheme, setTheme } = useTheme()

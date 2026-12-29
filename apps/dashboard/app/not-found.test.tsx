@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
@@ -42,7 +43,7 @@ afterEach(() => {
 
 const show = async (node: Promise<React.ReactNode>) => {
   const element = await node
-  await act(async () => root.render(element))
+  await act(async () => root.render(<QueryClientProvider client={new QueryClient()}>{element}</QueryClientProvider>))
 }
 
 test("an unknown url keeps the shell for a signed in user and is a plain branded page otherwise", async () => {

@@ -42,7 +42,11 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
   const expanded = pin ? pin === "full" : wide
   return (
     <PinContext.Provider value={pin}>
-      <SidebarProvider open={expanded} onOpenChange={(next) => setChoice({ wide, pin: next ? "full" : "rail" })}>
+      <SidebarProvider
+        className="md:bg-sidebar"
+        open={expanded}
+        onOpenChange={(next) => setChoice({ wide, pin: next ? "full" : "rail" })}
+      >
         {children}
       </SidebarProvider>
     </PinContext.Provider>

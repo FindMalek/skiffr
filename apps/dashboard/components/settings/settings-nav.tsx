@@ -29,7 +29,7 @@ export function SettingsNav() {
   return (
     <nav
       aria-label="Settings"
-      className="px-4 pt-4 md:px-6 lg:sticky lg:top-6 lg:w-60 lg:shrink-0 lg:self-start lg:pt-6 lg:pr-0"
+      className="px-4 pt-4 md:px-6 lg:sticky lg:top-14 lg:w-52 lg:shrink-0 lg:self-start lg:pt-6 lg:pr-0"
     >
       <div className="lg:hidden">
         <Select
@@ -82,11 +82,11 @@ export function SettingsNav() {
                       href={entry.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex min-h-9 items-center border-l-2 px-3 text-sm transition-colors coarse:min-h-11",
+                        "flex min-h-9 items-center rounded-md px-3 text-sm transition-colors coarse:min-h-11",
                         "forced-colors:forced-color-adjust-none",
                         active
-                          ? "border-foreground bg-muted font-medium text-foreground forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
-                          : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground forced-colors:text-[LinkText]",
+                          ? "bg-muted font-medium text-foreground forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground forced-colors:text-[LinkText]",
                       )}
                     >
                       {entry.label}

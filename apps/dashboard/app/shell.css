@@ -1,5 +1,6 @@
 /* Shell sizes (DESIGN.md 3.1, 2.7). A page with a sticky bottom action sets --action-bar-h to its height (`useActionBar`). */
 :root {
+  --radius: 0.5rem;
   --header-h: 3.5rem;
   --tab-bar-h: 3.5rem;
   --action-bar-h: 0px;

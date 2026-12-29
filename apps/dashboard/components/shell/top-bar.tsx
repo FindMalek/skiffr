@@ -5,12 +5,12 @@ import { ThemeToggle } from "./theme-toggle"
 import { type ShellUser, UserMenu } from "./user-menu"
 
 /**
- * The one banner landmark, sticky, 56px. From `md`: sidebar trigger, search, theme, user menu. Below `md` there is no
- * sidebar, so the wordmark takes the trigger's place and the theme lives in the user menu.
+ * The one banner landmark, sticky, 56px. From `md`: sidebar trigger, search, theme. Below `md` there is no
+ * sidebar, so the wordmark takes the trigger's place and the user menu, with the theme in it, sits on the right.
  */
 export function TopBar({ me }: { me: ShellUser }) {
   return (
-    <header className="sticky top-0 z-bar flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4 md:px-6">
+    <header className="sticky top-0 z-bar flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4 md:rounded-t-xl md:px-3">
       <div className="hidden md:block">
         <SidebarTrigger />
       </div>
@@ -20,12 +20,14 @@ export function TopBar({ me }: { me: ShellUser }) {
         </span>
         skiffr
       </Link>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="flex items-center gap-2 max-md:ml-auto md:flex-1 md:justify-between">
         <SearchButton />
         <div className="hidden md:block">
           <ThemeToggle />
         </div>
-        <UserMenu me={me} />
+        <div className="md:hidden">
+          <UserMenu me={me} />
+        </div>
       </div>
     </header>
   )
