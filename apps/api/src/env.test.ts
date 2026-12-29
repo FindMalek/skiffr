@@ -42,3 +42,7 @@ test("observability keys are all optional, bad urls are refused, and content cap
     expect(() => load({ [key]: "nope" })).toThrow(key)
   expect(() => load({ AI_TRACE_CAPTURE_CONTENT: "yes" })).toThrow("AI_TRACE_CAPTURE_CONTENT")
 })
+
+test("the removed SEED=demo starts the api without seeding", () => {
+  expect(load({ SEED: "demo" }).SEED).toBe("none")
+})

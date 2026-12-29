@@ -96,10 +96,10 @@ export const envText = (vars) =>
     .map(([k, v]) => `${k}=${v}`)
     .join("\n")
 
-/** `preview` once the api accepts it (the seeder), `demo` until then, read from the source the images are built from. */
+/** `preview` when the api accepts it, read from the source the images are built from. */
 export function seedMode(envSource) {
-  const list = /SEED:\s*z\.enum\(\[([^\]]*)\]/.exec(envSource ?? "")?.[1] ?? ""
-  return list.includes('"preview"') ? "preview" : list.includes('"demo"') ? "demo" : "none"
+  const list = /SEED:\s*z\s*\.enum\(\[([^\]]*)\]/.exec(envSource ?? "")?.[1] ?? ""
+  return list.includes('"preview"') ? "preview" : "none"
 }
 
 /**

@@ -14,7 +14,7 @@ Single source for every coding agent. Edit this file, then run `pnpm agents` to 
 
 - `pnpm dev`, `pnpm build`
 - `pnpm check` formats and fixes, `pnpm lint` is the CI check, `pnpm check-types`, `pnpm test`
-- `pnpm db:generate` / `db:migrate` / `db:seed` for drizzle, `pnpm ui:add <component>` for shadcn
+- `pnpm db:generate` / `db:migrate` for drizzle, `pnpm ui:add <component>` for shadcn
 - Run only what you touched while iterating, the whole suite before handing off
 
 ## Structure and naming

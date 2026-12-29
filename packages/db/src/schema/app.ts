@@ -1,7 +1,7 @@
 import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { user } from "./auth"
 
-/** The example resource: swap it for the project's own domain, it shows the whole path db → orpc → apps. */
+/** Unused and not exported from the index: only drizzle-kit reads it, a later release drops the table. */
 export const notes = pgTable(
   "notes",
   {

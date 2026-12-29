@@ -309,7 +309,7 @@ ENVEOF
     esac
   fi
   if [ "$build" -eq 1 ]; then env_set COMPOSE_FILE docker-compose.yml:docker-compose.build.yml; fi
-  # a dev .env of the repo has SEED=demo, a real instance starts empty
+  # a real instance starts empty
   if [ "$here" -eq 1 ] && [ "$fresh" -eq 1 ]; then env_default SEED none; fi
 
   api_port=$(env_get SKIFFR_API_PORT)
