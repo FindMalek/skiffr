@@ -1,4 +1,4 @@
-import { Button } from "@skiffr/ui/components/button"
+import { buttonVariants } from "@skiffr/ui/components/button"
 import { cn } from "@skiffr/ui/lib/utils"
 import { docsHref, repoUrl } from "@/lib/seo"
 import { FillDemo } from "./fill-demo"
@@ -22,12 +22,12 @@ export function Hero() {
           leaves the submit button to you.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
-          <Button size="lg" className="px-6" render={<a href={docsHref("install")} />} nativeButton={false}>
+          <a href={docsHref("install")} className={cn(buttonVariants({ size: "lg" }), "px-6")}>
             Install skiffr
-          </Button>
-          <Button size="lg" variant="outline" className="px-6" render={<a href={repoUrl()} />} nativeButton={false}>
+          </a>
+          <a href={repoUrl()} className={cn(buttonVariants({ size: "lg", variant: "outline" }), "px-6")}>
             View the source
-          </Button>
+          </a>
         </div>
       </div>
       <div className="relative px-4 pb-16 lg:px-12">

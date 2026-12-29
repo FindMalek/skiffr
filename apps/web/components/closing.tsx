@@ -1,10 +1,11 @@
-import { Button } from "@skiffr/ui/components/button"
+import { buttonVariants } from "@skiffr/ui/components/button"
 import { cn } from "@skiffr/ui/lib/utils"
-import { docsHref } from "@/lib/seo"
+import { docsHref, signInHref } from "@/lib/seo"
 import { InstallCommand } from "./install-command"
 import styles from "./landing.module.css"
 
 export function Closing() {
+  const signIn = signInHref()
   return (
     <section aria-labelledby="install" className="relative">
       <div aria-hidden className={cn("pointer-events-none absolute inset-0", styles.grid)} />
@@ -16,17 +17,23 @@ export function Closing() {
           Set it up before your next application.
         </h2>
         <p className="max-w-xl text-balance text-lg text-muted-foreground leading-relaxed">
-          One command starts the database, the api and the dashboard with Docker. Then load the extension and connect
-          it.
+          One command starts the database, the api and the dashboard with Docker. Then add an AI key, load the extension
+          and connect it.
         </p>
         <InstallCommand />
-        <Button variant="link" render={<a href={docsHref("install")} />} nativeButton={false}>
+        <a href={docsHref("install")} className={cn(buttonVariants({ variant: "link" }))}>
           Read the install guide
-        </Button>
-        <p className="max-w-xl text-balance text-muted-foreground text-sm">
-          There is also a hosted instance to try it on. It is the maintainer&apos;s own server, so what you enter is
-          stored there. For your real search, run your own.
-        </p>
+        </a>
+        {signIn && (
+          <p className="max-w-xl text-balance text-muted-foreground text-sm">
+            There is also a{" "}
+            <a href={signIn} className="text-foreground underline underline-offset-4">
+              hosted instance
+            </a>{" "}
+            to try it on. It is the maintainer&apos;s own server, so what you enter is stored there. For your real
+            search, run your own.
+          </p>
+        )}
       </div>
     </section>
   )
