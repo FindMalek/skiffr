@@ -15,7 +15,8 @@ const FIELDS: DemoField[] = [
   { label: "Are you open to working from Denver two days a week?", value: "Yes", at: 3.5, check: true, wide: true },
 ]
 
-const TOAST = "absolute right-5 left-5 sm:left-auto sm:w-72 rounded-lg border bg-popover p-4 text-popover-foreground text-sm shadow-lg"
+const TOAST =
+  "absolute right-5 left-5 sm:left-auto sm:w-72 rounded-lg border bg-popover p-4 text-popover-foreground text-sm shadow-lg"
 
 export function FillDemo() {
   const [run, setRun] = useState(0)

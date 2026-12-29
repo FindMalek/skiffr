@@ -23,14 +23,14 @@ export function Closing() {
         <a href={docsHref("install")} className={cn(buttonVariants({ variant: "link" }))}>
           Read the install guide
         </a>
-          <p className="max-w-xl text-balance text-muted-foreground text-sm">
-            There is also a{" "}
-            <a href={HOSTED_SIGN_UP} className="text-foreground underline underline-offset-4">
-              hosted instance
-            </a>{" "}
-            to try it on. It is the maintainer&apos;s own server, so what you enter is stored there. For your real
-            search, run your own.
-          </p>
+        <p className="max-w-xl text-balance text-muted-foreground text-sm">
+          There is also a{" "}
+          <a href={HOSTED_SIGN_UP} className="text-foreground underline underline-offset-4">
+            hosted instance
+          </a>{" "}
+          to try it on. It is the maintainer&apos;s own server, so what you enter is stored there. For your real search,
+          run your own.
+        </p>
       </div>
     </section>
   )
