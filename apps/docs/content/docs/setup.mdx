@@ -16,7 +16,7 @@ Edit `.env` before the first start. `BETTER_AUTH_SECRET` must be at least 32 cha
 
 `pnpm dev` runs `turbo dev`, which starts every workspace with a `dev` script: web, api, dashboard, docs and the extension (`wxt`, which opens a development browser). `pnpm dev --filter='!extension'` starts only the four apps. Run the extension on its own with `pnpm --filter extension dev`.
 
-`pnpm db:up` starts a local postgres (`pgvector/pgvector:pg17`) from `docker/docker-compose.yml`. The root `docker-compose.yml` is the self-hosting stack, not this one: do not run `docker compose up` in the repo root while developing, or it starts the released images next to your dev servers. The api applies migrations on start and, when `SEED=demo`, fills an empty database with sample data.
+`pnpm db:up` starts a local postgres (`pgvector/pgvector:pg17`) from `docker/docker-compose.yml`. The root `docker-compose.yml` is the self-hosting stack, not this one: do not run `docker compose up` in the repo root while developing, or it starts the released images next to your dev servers. The api applies migrations on start and, when `SEED=preview`, fills an empty database with sample data.
 
 The pgvector image is debian based, the old alpine based postgres image used a different libc, so the compose file mounts a new volume, `skiffr-pgvector-data`, and never reuses the old one. Never point the new image at an old alpine data directory, text indexes break silently. Remove the old dev volume (it holds the old data) with `docker volume rm docker_skiffr-pg`.
 

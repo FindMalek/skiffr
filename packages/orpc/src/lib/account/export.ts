@@ -13,7 +13,6 @@ import {
   gmailMessage,
   job,
   jobSource,
-  notes,
   profile,
   siteProfile,
 } from "@skiffr/db"
@@ -62,7 +61,6 @@ export const EXPORTED: Spec[] = [
     order: ["id"],
     single: true,
   },
-  { section: "notes", table: notes, omit: ["userId"], order: ["createdAt", "id"] },
   {
     section: "tokens",
     table: apiToken,
@@ -77,6 +75,7 @@ export const NOT_EXPORTED: Record<string, string> = {
   session: "sign-in sessions, with the ip and browser of each",
   account: "sign-in credentials: the password hash and provider tokens",
   record_batch: "the idempotency cache of the learning endpoint, no user content of its own",
+  notes: "left from the removed notes feature, unused until a later release drops the table",
   gmail_oauth_state: "a consent flow in progress: a PKCE verifier and a state hash",
 }
 
