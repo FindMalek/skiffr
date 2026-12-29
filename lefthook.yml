@@ -1,0 +1,10 @@
+# pre-commit runs on staged files only, so commits stay fast. CI runs the full `pnpm lint`.
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css,md,mdx}"
+      run: pnpm exec biome check --files-ignore-unknown=true --no-errors-on-unmatched {staged_files}
+    oxlint:
+      glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+      run: pnpm exec oxlint --no-error-on-unmatched-pattern {staged_files}
