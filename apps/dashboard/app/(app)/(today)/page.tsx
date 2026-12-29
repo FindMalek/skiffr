@@ -17,7 +17,6 @@ import {
   AttentionSkeleton,
   ErrorBox,
   ReviewSkeleton,
-  SetupSkeleton,
   TodayLayout,
   UpNextSkeleton,
   WeekSkeleton,
@@ -55,14 +54,14 @@ export default function TodayPage() {
         <Suspense fallback={null}>
           <AccountError />
         </Suspense>
-        <Suspense fallback={<SetupSkeleton />}>
-          <SetupSection />
-        </Suspense>
         <Suspense fallback={<UpNextSkeleton />}>
           <UpNextSection />
         </Suspense>
         <Suspense fallback={<WeekSkeleton />}>
           <WeekSection />
+        </Suspense>
+        <Suspense fallback={null}>
+          <SetupSection />
         </Suspense>
         <Suspense fallback={<AttentionSkeleton />}>
           <AttentionSection />

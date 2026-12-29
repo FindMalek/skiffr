@@ -3,7 +3,6 @@ import {
   ActivitySkeleton,
   AttentionSkeleton,
   ReviewSkeleton,
-  SetupSkeleton,
   TodayLayout,
   UpNextSkeleton,
   WeekSkeleton,
@@ -14,7 +13,6 @@ export default function Loading() {
     <>
       <PageHeader title="Today" description="What to do next." />
       <TodayLayout>
-        <SetupSkeleton />
         <UpNextSkeleton />
         <WeekSkeleton />
         <AttentionSkeleton />

@@ -22,10 +22,6 @@ import {
  * `SKELETON_HEIGHT` in the PR notes). The real content keeps its natural height, so a section whose data is taller or
  * shorter than this moves the sections below it.
  */
-/** Five checks, the most setup can list. Failed checks add taller error boxes, so the loaded section can grow past it. */
-const SETUP_HEIGHT = "h-[38rem] md:h-[20.375rem]"
-const SETUP_MIN_HEIGHT = "min-h-[38rem] md:min-h-[20.375rem]"
-
 export const SKELETON_HEIGHT = {
   upNext: "h-[11.125rem] md:h-[10.375rem]",
   week: "h-[14.75rem] sm:h-[7.875rem]",
@@ -96,7 +92,7 @@ export function SetupView({ items, failed, retry }: { items: SetupItem[]; failed
   if (incomplete.length === 0 && failed.length === 0) return null
   return (
     <Section title="Set up" description="The first steps for skiffr to fill and learn from your applications.">
-      <div className={SETUP_MIN_HEIGHT}>
+      <div className="flex flex-col gap-3">
         {failed.map((what) => (
           <ErrorBox key={what} what={what} retry={retry} />
         ))}
@@ -278,18 +274,6 @@ export function UpNextSkeleton() {
       title="Up next"
       description="The job to open now. The queue holds the rest, in order."
       slot={SKELETON_HEIGHT.upNext}
-    >
-      <div className="h-full border bg-border" />
-    </SectionSkeleton>
-  )
-}
-
-export function SetupSkeleton() {
-  return (
-    <SectionSkeleton
-      title="Set up"
-      description="The first steps for skiffr to fill and learn from your applications."
-      slot={SETUP_HEIGHT}
     >
       <div className="h-full border bg-border" />
     </SectionSkeleton>
