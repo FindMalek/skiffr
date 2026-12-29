@@ -7,7 +7,7 @@ import { SegmentedControl, SegmentedControlItem } from "@skiffr/ui/components/se
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@skiffr/ui/components/select"
 import { Textarea } from "@skiffr/ui/components/textarea"
 import { PlusIcon, XIcon } from "lucide-react"
-import { HELP } from "@/lib/profile-copy"
+import { HELP, SEEN_BY } from "@/lib/profile-copy"
 import { nextRowKey, OTHER_LINKS_MAX, type ProfileForm } from "@/lib/profile-form"
 import { fieldId, ProfileField, ProfileGroup, TextField, useProfileForm } from "./profile-field"
 
@@ -20,7 +20,7 @@ function ChoiceField<K extends "sponsorship" | "relocate">({
 }: {
   name: K
   label: string
-  help: string
+  help?: string
 }) {
   const { form, set } = useProfileForm()
   return (
@@ -57,7 +57,7 @@ function ListSelect<K extends "period" | "remote">({
 }: {
   name: K
   label: string
-  help: string
+  help?: string
   options: readonly { value: ProfileForm[K]; label: string }[]
   className?: string
 }) {
@@ -90,23 +90,16 @@ function ListSelect<K extends "period" | "remote">({
 export function IdentityGroup() {
   return (
     <ProfileGroup
+      id="identity"
       title="Identity and contact"
-      description="Your name and how employers reach you. Pronouns are never filled, so there is no field for them."
+      description={`Your name and how employers reach you. ${SEEN_BY.identity}`}
     >
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField name="firstName" label="First name" help={HELP.firstName} autoComplete="given-name" />
-        <TextField name="lastName" label="Last name" help={HELP.lastName} autoComplete="family-name" />
+      <div className="grid gap-5 @lg:grid-cols-2">
+        <TextField name="firstName" label="First name" autoComplete="given-name" />
+        <TextField name="lastName" label="Last name" autoComplete="family-name" />
+        <TextField name="email" label="Email" type="email" autoComplete="email" inputMode="email" spellCheck={false} />
+        <TextField name="phone" label="Phone" type="tel" autoComplete="tel" inputMode="tel" />
       </div>
-      <TextField
-        name="email"
-        label="Email"
-        help={HELP.email}
-        type="email"
-        autoComplete="email"
-        inputMode="email"
-        spellCheck={false}
-      />
-      <TextField name="phone" label="Phone" help={HELP.phone} type="tel" autoComplete="tel" inputMode="tel" />
     </ProfileGroup>
   )
 }
@@ -189,11 +182,13 @@ function OtherLinks() {
 export function LinksGroup() {
   const link = { type: "url", inputMode: "url", spellCheck: false, placeholder: "https://" } as const
   return (
-    <ProfileGroup title="Links" description="Full links, starting with https://. Each fills the matching field.">
-      <TextField name="linkedin" label="LinkedIn" help={HELP.linkedin} autoComplete="off" {...link} />
-      <TextField name="github" label="GitHub" help={HELP.github} autoComplete="off" {...link} />
-      <TextField name="portfolio" label="Portfolio" help={HELP.portfolio} autoComplete="off" {...link} />
-      <TextField name="website" label="Website" help={HELP.website} autoComplete="url" {...link} />
+    <ProfileGroup id="links" title="Links" description={`Full links, starting with https://. ${SEEN_BY.links}`}>
+      <div className="grid gap-5 @lg:grid-cols-2">
+        <TextField name="linkedin" label="LinkedIn" autoComplete="off" {...link} />
+        <TextField name="github" label="GitHub" autoComplete="off" {...link} />
+        <TextField name="portfolio" label="Portfolio" autoComplete="off" {...link} />
+        <TextField name="website" label="Website" autoComplete="url" {...link} />
+      </div>
       <OtherLinks />
     </ProfileGroup>
   )
@@ -202,18 +197,21 @@ export function LinksGroup() {
 export function WorkAuthGroup() {
   return (
     <ProfileGroup
+      id="work-authorization"
       title="Work authorization"
-      description="Where you can work without a new visa. Applications ask this on almost every form, and skiffr never guesses it: an empty answer stays empty."
+      description={`Where you can work without a new visa. skiffr never guesses this. ${SEEN_BY.workAuth}`}
     >
-      <TextField
-        name="countries"
-        label="Authorized countries"
-        help={HELP.countries}
-        autoComplete="off"
-        placeholder="United States, Canada"
-      />
+      <div className="grid items-start gap-5 @lg:grid-cols-2">
+        <TextField
+          name="countries"
+          label="Authorized countries"
+          help={HELP.countries}
+          autoComplete="off"
+          placeholder="United States, Canada"
+        />
+        <TextField name="visaStatus" label="Visa status" help={HELP.visaStatus} autoComplete="off" />
+      </div>
       <ChoiceField name="sponsorship" label="Need visa sponsorship" help={HELP.sponsorship} />
-      <TextField name="visaStatus" label="Visa status" help={HELP.visaStatus} autoComplete="off" />
     </ProfileGroup>
   )
 }
@@ -229,23 +227,21 @@ export function SalaryGroup() {
   const amount = { inputMode: "numeric", autoComplete: "off", placeholder: "0" } as const
   return (
     <ProfileGroup
+      id="salary"
       title="Salary"
-      description="Your expected range, used for pay questions. What you earned before is never filled."
+      description={`Your expected range, used for pay questions. What you earned before is never filled. ${SEEN_BY.salary}`}
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5 @lg:grid-cols-2">
         <TextField
           name="currency"
           label="Currency"
-          help={HELP.currency}
           autoComplete="off"
           maxLength={3}
           autoCapitalize="characters"
           placeholder="USD"
           spellCheck={false}
         />
-        <ListSelect name="period" label="Period" help={HELP.period} options={PERIODS} />
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
+        <ListSelect name="period" label="Period" options={PERIODS} />
         <TextField name="salaryMin" label="Minimum" help={HELP.salaryMin} {...amount} />
         <TextField name="salaryMax" label="Maximum" help={HELP.salaryMax} {...amount} />
       </div>
@@ -262,15 +258,19 @@ const REMOTE = [
 
 export function LocationGroup() {
   return (
-    <ProfileGroup title="Location" description="Where you live now and how you want to work.">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField name="city" label="City" help={HELP.city} autoComplete="address-level2" />
-        <TextField name="region" label="State or region" help={HELP.region} autoComplete="address-level1" />
-        <TextField name="country" label="Country" help={HELP.country} autoComplete="country-name" />
-        <TextField name="postalCode" label="Postal code" help={HELP.postalCode} autoComplete="postal-code" />
+    <ProfileGroup
+      id="location"
+      title="Location"
+      description={`Where you live now and how you want to work. ${SEEN_BY.location}`}
+    >
+      <div className="grid gap-5 @lg:grid-cols-2">
+        <TextField name="city" label="City" autoComplete="address-level2" />
+        <TextField name="region" label="State or region" autoComplete="address-level1" />
+        <TextField name="country" label="Country" autoComplete="country-name" />
+        <TextField name="postalCode" label="Postal code" autoComplete="postal-code" />
+        <ListSelect name="remote" label="Work setup" options={REMOTE} />
       </div>
       <ChoiceField name="relocate" label="Willing to relocate" help={HELP.relocate} />
-      <ListSelect name="remote" label="Work setup" help={HELP.remote} options={REMOTE} />
     </ProfileGroup>
   )
 }
@@ -280,6 +280,7 @@ export function ExtrasGroup() {
   const { extras } = form
   return (
     <ProfileGroup
+      id="extra-fields"
       title="Extra fields"
       description="Answers that are the same on every application. skiffr matches the label to the question on a form."
     >
@@ -288,7 +289,7 @@ export function ExtrasGroup() {
           No extra fields yet. Try "Notice period" or "Years of experience".
         </p>
       ) : null}
-      <ul className="flex flex-col gap-5">
+      <ul className="flex flex-col gap-4 @lg:gap-3">
         {extras.map((row, index) => {
           const labelId = `extra-label-${row.key}`
           const valueId = `extra-value-${row.key}`
@@ -300,57 +301,60 @@ export function ExtrasGroup() {
               extras.map((item) => (item.key === row.key ? { ...item, ...patch } : item)),
             )
           return (
-            <li key={row.key} className="flex flex-col gap-2 border p-3">
-              <div className="flex items-start gap-2">
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <Input
-                    id={fieldId(labelId)}
-                    aria-label={`Extra field ${index + 1} label`}
-                    aria-invalid={labelError ? true : undefined}
-                    aria-describedby={labelError ? `${fieldId(labelId)}-error` : undefined}
-                    autoComplete="off"
-                    placeholder="Label, like Notice period"
-                    value={row.label}
-                    onChange={(event) => update({ label: event.target.value })}
-                  />
-                  {labelError ? (
-                    <p id={`${fieldId(labelId)}-error`} className="text-destructive text-xs">
-                      {labelError}
-                    </p>
-                  ) : null}
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label={`Remove extra field ${index + 1}${row.label.trim() ? `, ${row.label.trim()}` : ""}`}
-                  onClick={() =>
-                    set(
-                      "extras",
-                      extras.filter((item) => item.key !== row.key),
-                    )
-                  }
-                >
-                  <XIcon aria-hidden="true" />
-                </Button>
+            <li
+              key={row.key}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 @lg:grid-cols-[13rem_minmax(0,1fr)_auto]"
+            >
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <Input
+                  id={fieldId(labelId)}
+                  aria-label={`Extra field ${index + 1} label`}
+                  aria-invalid={labelError ? true : undefined}
+                  aria-describedby={labelError ? `${fieldId(labelId)}-error` : undefined}
+                  autoComplete="off"
+                  placeholder="Label, like Notice period"
+                  value={row.label}
+                  onChange={(event) => update({ label: event.target.value })}
+                />
+                {labelError ? (
+                  <p id={`${fieldId(labelId)}-error`} className="text-destructive text-xs">
+                    {labelError}
+                  </p>
+                ) : null}
               </div>
-              <Textarea
-                id={fieldId(valueId)}
-                aria-label={`Extra field ${index + 1} value`}
-                aria-invalid={valueError ? true : undefined}
-                aria-describedby={valueError ? `${fieldId(valueId)}-error` : undefined}
-                autoComplete="off"
-                rows={2}
-                className="min-h-0"
-                placeholder="Value"
-                value={row.value}
-                onChange={(event) => update({ value: event.target.value })}
-              />
-              {valueError ? (
-                <p id={`${fieldId(valueId)}-error`} className="text-destructive text-xs">
-                  {valueError}
-                </p>
-              ) : null}
+              <div className="flex min-w-0 flex-col gap-1.5 @max-lg:col-span-2 @max-lg:row-start-2">
+                <Textarea
+                  id={fieldId(valueId)}
+                  aria-label={`Extra field ${index + 1} value`}
+                  aria-invalid={valueError ? true : undefined}
+                  aria-describedby={valueError ? `${fieldId(valueId)}-error` : undefined}
+                  autoComplete="off"
+                  rows={1}
+                  className="min-h-0"
+                  placeholder="Value"
+                  value={row.value}
+                  onChange={(event) => update({ value: event.target.value })}
+                />
+                {valueError ? (
+                  <p id={`${fieldId(valueId)}-error`} className="text-destructive text-xs">
+                    {valueError}
+                  </p>
+                ) : null}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={`Remove extra field ${index + 1}${row.label.trim() ? `, ${row.label.trim()}` : ""}`}
+                onClick={() =>
+                  set(
+                    "extras",
+                    extras.filter((item) => item.key !== row.key),
+                  )
+                }
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
             </li>
           )
         })}

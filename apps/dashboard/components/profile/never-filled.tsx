@@ -4,7 +4,7 @@ import { NEVER_FILLED } from "@/lib/profile-copy"
 /** The trust list: sensitive questions the extension skips on every site. The guard is `apps/extension/lib/fill/sensitive.ts`. */
 export function NeverFilled() {
   return (
-    <section id="never-filled" aria-labelledby="never-filled-title" className="flex scroll-mt-4 flex-col gap-4 py-8">
+    <section id="never-filled" aria-labelledby="never-filled-title" className="flex flex-col gap-4 py-8">
       <div className="flex max-w-prose flex-col gap-1">
         <h2 id="never-filled-title" className="font-heading font-semibold text-base">
           Fields skiffr never fills
@@ -15,7 +15,7 @@ export function NeverFilled() {
           filled before you submit. skiffr never presses submit, next or apply.
         </p>
       </div>
-      <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+      <ul className="grid gap-x-8 gap-y-3 @lg:grid-cols-2">
         {NEVER_FILLED.map((item) => (
           <li key={item.title} className="flex flex-col gap-0.5 text-sm">
             <span className="font-medium">{item.title}</span>
