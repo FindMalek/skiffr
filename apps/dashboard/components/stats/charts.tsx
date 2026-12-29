@@ -96,7 +96,7 @@ export function ColumnChart({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "pointer-events-none absolute bottom-full z-10 hidden whitespace-nowrap border bg-popover px-2 py-1 text-popover-foreground text-xs shadow-sm group-hover:block",
+                    "pointer-events-none absolute bottom-full z-10 hidden whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-popover-foreground text-xs shadow-sm group-hover:block",
                     i < points.length / 2 ? "left-0" : "right-0",
                   )}
                 >
@@ -116,34 +116,31 @@ export function ColumnChart({
   )
 }
 
-export function Legend({ parts }: { parts: Pick<Part, "key" | "label" | "color">[] }) {
+export function Legend({ parts }: { parts: (Omit<Part, "value"> & { value?: number })[] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {parts.map((part) => (
         <li key={part.key} className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="viz-mark size-2.5 bg-(--c)"
+            className="viz-mark size-2.5 rounded-xs bg-(--c)"
             style={{ "--c": part.color } as CSSProperties}
           />
           {part.label}
+          {part.value !== undefined && <span className="font-medium tabular-nums">{part.value}</span>}
         </li>
       ))}
     </ul>
   )
 }
 
-/** Every `--viz-*` fill has a `-foreground` token with at least 4.5:1 on it, for text printed on the mark. */
-const onFill = (color: string): string => color.replace(/\)$/, "-foreground)")
-
-/** One whole in parts. Tall: the count is printed on a block that is wide enough for it, otherwise it is only in the table. */
+/** One whole in parts. The counts are not on the bar: pair it with a `Legend` that has the values. */
 export function SegmentedBar({ label, parts }: { label: string; parts: Part[] }) {
-  const total = parts.reduce((sum, part) => sum + part.value, 0)
   return (
     <div
       role="img"
       aria-label={`${label}: ${parts.map((part) => `${part.value} ${part.label.toLowerCase()}`).join(", ")}`}
-      className="flex h-7 gap-0.5"
+      className="flex h-3 gap-0.5"
     >
       {parts
         .filter((part) => part.value > 0)
@@ -151,11 +148,9 @@ export function SegmentedBar({ label, parts }: { label: string; parts: Part[] })
           <div
             key={part.key}
             title={`${part.label}: ${part.value}`}
-            className="viz-mark viz-grow-x min-w-0 grow-(--n) basis-0 rounded-xs bg-(--c) px-2 font-medium text-(--fg) text-xs leading-7"
-            style={{ "--n": part.value, "--c": part.color, "--fg": onFill(part.color) } as CSSProperties}
-          >
-            {part.value / total >= 0.12 ? part.value : null}
-          </div>
+            className="viz-mark viz-grow-x min-w-0.5 grow-(--n) basis-0 rounded-xs bg-(--c)"
+            style={{ "--n": part.value, "--c": part.color } as CSSProperties}
+          />
         ))}
     </div>
   )
