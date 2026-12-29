@@ -24,7 +24,7 @@ export function ProfileMeter({ saved }: { saved: ProfileForm }) {
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={filled}
-        className="h-3 max-w-md border border-border-strong forced-colors:border-[ButtonText]"
+        className="h-2 max-w-md overflow-hidden rounded-sm border border-border-strong forced-colors:border-[ButtonText]"
       >
         <div
           className="h-full w-(--used) bg-foreground forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]"

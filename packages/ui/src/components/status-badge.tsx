@@ -4,7 +4,7 @@ import { CheckIcon, CircleCheckIcon, CircleIcon, CircleXIcon, TriangleAlertIcon 
 import type * as React from "react"
 
 const statusBadgeVariants = cva(
-  "inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-none border px-2 text-xs font-medium whitespace-nowrap [&>svg]:size-3 [&>svg]:shrink-0",
+  "inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium whitespace-nowrap [&>svg]:size-3 [&>svg]:shrink-0",
   {
     variants: {
       tone: {

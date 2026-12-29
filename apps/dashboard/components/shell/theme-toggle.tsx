@@ -3,18 +3,12 @@
 import { Button } from "@skiffr/ui/components/button"
 import { MoonIcon, SunIcon } from "lucide-react"
 import { useTheme } from "next-themes"
-import { useSyncExternalStore } from "react"
-
-const noSubscription = () => () => {}
+import { useMounted } from "@/lib/use-mounted"
 
 /** One click between light and dark. "System" is chosen on the appearance page. */
 export function useThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
-  const mounted = useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  )
+  const mounted = useMounted()
   const next = mounted && resolvedTheme === "dark" ? "light" : "dark"
   return { next, toggle: () => setTheme(next) }
 }

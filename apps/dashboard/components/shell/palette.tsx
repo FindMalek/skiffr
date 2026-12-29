@@ -83,7 +83,7 @@ export function SearchButton() {
       variant="outline"
       aria-keyshortcuts="Control+K Meta+K"
       onClick={open}
-      className="max-md:size-(--control-h) max-md:px-0 md:w-56 md:justify-between md:text-muted-foreground"
+      className="max-md:size-(--control-h) max-md:px-0 md:w-72 md:justify-between md:text-muted-foreground"
     >
       <span className="flex items-center gap-2">
         <SearchIcon aria-hidden="true" />

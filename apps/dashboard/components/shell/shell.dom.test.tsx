@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test"
+import type { Job } from "@skiffr/common/schemas"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -16,6 +17,8 @@ const { SidebarTrigger } = await import("@skiffr/ui/components/sidebar")
 const { TooltipProvider } = await import("@skiffr/ui/components/tooltip")
 const { holdNavigation } = await import("@/lib/navigation-guard")
 const { useActionBar } = await import("./use-action-bar")
+const { orpc } = await import("@skiffr/orpc/react")
+const { DEFAULT_FILTERS, listInput } = await import("@/lib/queue")
 const { RouteFocus, focusPageTitle, focusWhenReady } = await import("./route-focus")
 const { TabBar } = await import("./tab-bar")
 
@@ -336,4 +339,57 @@ test("add job never takes focus from something the user pressed or focused after
   await wait(50)
   expect(document.activeElement?.textContent).toBe("Stats")
   watch()
+})
+
+test("on the queue page the sidebar count reads the cache and never makes the query, so the page can hydrate its own", async () => {
+  const client = new QueryClient()
+  const key = orpc.jobs.counts.queryKey()
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <ShellProvider>
+            <AppSidebar isAdmin={false} />
+          </ShellProvider>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    ),
+  )
+  expect(client.getQueryCache().find({ queryKey: key })).toBeUndefined()
+  await act(async () => void client.setQueryData(key, { status: { queued: 7, applied: 0, skipped: 0 }, sources: [] }))
+  await wait(30)
+  expect(host.querySelector('[data-sidebar="menu-badge"]')?.textContent).toContain("7 queued")
+})
+
+test("the palette adds a job without dropping the queue's filters, and opens a found job in every status", async () => {
+  const client = new QueryClient()
+  const input = listInput({ ...DEFAULT_FILTERS, status: "all", q: "Bright" }, 5)
+  const found = { id: "1", title: "Backend Engineer", company: "Brightmere", status: "applied" } as Job
+  client.setQueryData(orpc.jobs.list.queryKey({ input }), [found])
+  history.replaceState(null, "", "/queue?status=applied&q=Bright")
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <PaletteProvider isAdmin={false}>
+          <span />
+        </PaletteProvider>
+      </QueryClientProvider>,
+    ),
+  )
+  await selectItem("Add job")
+  expect(nav.pushed).toEqual(["/queue?status=applied&q=Bright&add=1"])
+  await wait(300)
+
+  await pressCtrlK()
+  await wait(50)
+  const box = document.querySelector<HTMLInputElement>("[cmdk-input]")
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(box, "Bright")
+    box?.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  await wait(300)
+  const item = [...document.querySelectorAll("[cmdk-item]")].find((el) => el.textContent?.includes("Brightmere"))
+  await act(async () => item?.dispatchEvent(new Event("click", { bubbles: true })))
+  expect(nav.pushed.at(-1)).toBe("/queue?status=all&q=Brightmere")
+  history.replaceState(null, "", "/")
 })

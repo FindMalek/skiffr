@@ -29,7 +29,7 @@ export function PageHeader({
   breadcrumb?: Crumb[]
 }) {
   return (
-    <header className="flex flex-col gap-4 border-b px-4 pt-6 pb-6 md:px-6">
+    <header className="flex flex-col gap-4 px-4 pt-6 pb-2 md:px-6">
       {breadcrumb && breadcrumb.length > 1 && (
         <Breadcrumb>
           <BreadcrumbList>

@@ -114,6 +114,7 @@ export function CommandPalette({
         else if (result.state === "stopped")
           toast.error("The sync stopped early. See Job sources in settings.", { id: SYNC_TOAST })
         else toast.success(result.jobsAdded > 0 ? `Added ${result.jobsAdded} jobs` : "Nothing new", { id: SYNC_TOAST })
+        if (result.state !== "busy") void queryClient.invalidateQueries({ queryKey: orpc.jobs.key() })
         return queryClient.invalidateQueries({ queryKey: orpc.gmail.key() })
       },
       onError: (error) => toast.error(errorMessage(error), { id: SYNC_TOAST }),
@@ -138,7 +139,9 @@ export function CommandPalette({
     sync.mutate(undefined)
   }
   const addJob = () => {
-    if (go("/queue?add=1")) focusWhenReady("#job-url")
+    const params = new URLSearchParams(location.pathname === "/queue" ? location.search : "")
+    params.set("add", "1")
+    if (go(`/queue?${params}`)) focusWhenReady("#job-url")
   }
   /** The tab is opened first, inside the click, so a popup blocker allows it. The answer fills it in. */
   const openNext = async () => {
@@ -226,7 +229,7 @@ export function CommandPalette({
                 key={job.id}
                 forceMount
                 value={`Job ${job.id}`}
-                onSelect={() => go(`/queue?q=${encodeURIComponent(job.company)}`)}
+                onSelect={() => go(`/queue?status=all&q=${encodeURIComponent(job.company)}`)}
               >
                 <Row icon={BriefcaseIcon}>
                   {displayText(job.title, 60)}{" "}

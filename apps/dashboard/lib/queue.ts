@@ -1,4 +1,4 @@
-import type { Job, JobCounts } from "@skiffr/common/schemas"
+import { clean, type Job, type JobCounts } from "@skiffr/common/schemas"
 import { displayText } from "@skiffr/common/utils"
 
 /** Rows added per "Show more". The query asks for one extra row so the page knows whether there is more. */
@@ -28,12 +28,16 @@ type Param = string | string[] | undefined
 
 /** The URL is anything the visitor typed: only a single, known value counts, the rest is the default view. */
 export function parseFilters(params: { status?: Param; source?: Param; q?: Param }): QueueFilters {
-  const one = (value: Param) => (typeof value === "string" ? value : "")
+  const one = (value: Param, max: number) => {
+    // a cut through an emoji leaves half of it, which the api refuses
+    const text = typeof value === "string" ? value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") : ""
+    return text.trim() && clean(text) ? text : ""
+  }
   const status = STATUSES.find((s) => s === params.status)
   return {
     status: status ?? DEFAULT_FILTERS.status,
-    source: one(params.source).slice(0, SOURCE_MAX),
-    q: one(params.q).slice(0, SEARCH_MAX),
+    source: one(params.source, SOURCE_MAX),
+    q: one(params.q, SEARCH_MAX),
   }
 }
 

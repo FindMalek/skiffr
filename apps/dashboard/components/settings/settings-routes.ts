@@ -32,7 +32,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         href: "/settings/extension",
         label: "Extension",
         title: "Extension",
-        description: "Tokens that connect the browser extension to your account.",
+        description: "Connect the browser extension that fills application forms for you.",
       },
     ],
   },

@@ -3,8 +3,9 @@
 import { Input } from "@skiffr/ui/components/input"
 import { cn } from "@skiffr/ui/lib/utils"
 import { CircleAlertIcon } from "lucide-react"
-import { type ComponentProps, createContext, type ReactNode, use, useId } from "react"
+import { type ComponentProps, createContext, type ReactNode, use } from "react"
 import type { ProfileForm } from "@/lib/profile-form"
+import type { ProfileSectionId } from "./section-nav"
 
 /** DOM ids of the controls are `profile-<id>`, so the error summary and the focus-first-error step can find them. */
 export const FIELD_PREFIX = "profile-"
@@ -25,7 +26,7 @@ export function useProfileForm(): Ctx {
   return ctx
 }
 
-type ControlProps = { id: string; "aria-invalid": true | undefined; "aria-describedby": string }
+type ControlProps = { id: string; "aria-invalid": true | undefined; "aria-describedby": string | undefined }
 
 /**
  * Label above the control, helper below, the error replaces nothing: it sits under the helper and both are tied to the
@@ -42,7 +43,7 @@ export function ProfileField({
 }: {
   id: string
   label: string
-  help: string
+  help?: string
   group?: boolean
   className?: string
   children: (props: ControlProps & { labelledBy: string }) => ReactNode
@@ -66,11 +67,13 @@ export function ProfileField({
         id: dom,
         labelledBy: labelId,
         "aria-invalid": error ? true : undefined,
-        "aria-describedby": error ? `${dom}-help ${dom}-error` : `${dom}-help`,
+        "aria-describedby": [help && `${dom}-help`, error && `${dom}-error`].filter(Boolean).join(" ") || undefined,
       })}
-      <p id={`${dom}-help`} className="text-muted-foreground text-xs leading-normal">
-        {help}
-      </p>
+      {help ? (
+        <p id={`${dom}-help`} className="text-muted-foreground text-xs leading-normal">
+          {help}
+        </p>
+      ) : null}
       {error ? (
         <p id={`${dom}-error`} className="flex items-start gap-1.5 text-destructive text-xs leading-normal">
           <CircleAlertIcon aria-hidden="true" className="mt-px size-3.5 shrink-0" />
@@ -91,7 +94,7 @@ export function TextField({
   help,
   className,
   ...input
-}: { name: TextKey; label: string; help: string } & Omit<
+}: { name: TextKey; label: string; help?: string } & Omit<
   ComponentProps<typeof Input>,
   "value" | "onChange" | "name" | "id"
 >) {
@@ -111,26 +114,34 @@ export function TextField({
   )
 }
 
-/** One bordered block of the settings form: title and what it is for on the left, the controls on the right (stacked below 768px of content width). */
+/** One block of the settings form: title, what it is for and who can see it, then the controls. `id` is the target of the section nav. */
 export function ProfileGroup({
+  id,
   title,
   description,
   children,
 }: {
+  id: ProfileSectionId
   title: string
-  description: ReactNode
+  description: string
   children: ReactNode
 }) {
-  const id = useId()
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4 border-b py-8 first:pt-0 @3xl:flex-row @3xl:gap-12">
-      <div className="flex min-w-0 flex-col gap-1 @3xl:w-60 @3xl:shrink-0">
-        <h2 id={id} className="font-heading font-semibold text-base">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-description`}
+      className="flex flex-col gap-5 border-b py-8 first:pt-0"
+    >
+      <div className="flex max-w-prose flex-col gap-1">
+        <h2 id={`${id}-title`} className="font-heading font-semibold text-base">
           {title}
         </h2>
-        <div className="text-muted-foreground text-sm">{description}</div>
+        <p id={`${id}-description`} className="text-muted-foreground text-sm">
+          {description}
+        </p>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-5 @3xl:max-w-120">{children}</div>
+      {children}
     </section>
   )
 }

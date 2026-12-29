@@ -3,7 +3,8 @@
 **This file is the source of truth for every dashboard screen.** If a page needs something it does not cover, or a
 rule here is wrong, edit this file in the same PR as the code. Tracking issue and audit findings: #104.
 
-Identity in one line: **a ledger, not a SaaS dashboard.** Black, white and greys. Sharp 1px boxes. Type does the work.
+Identity in one line: **a calm workspace for one job: applying.** Black, white and greys. A tinted frame around one
+rounded page, quiet 1px structure, type does the work.
 Colour appears only when it means something (state, status, destructive) and is never the only signal.
 
 Scope: these rules are for `apps/dashboard`. The tokens and base styles live in `packages/ui`, and
@@ -17,8 +18,8 @@ of web and docs. Landing-only styles live in `apps/web/components/landing.module
    Every screen answers "what do I do now" before it answers "what is here".
 2. **Show provenance, not just data.** An answer, a job, a token or a source always says where it came from and when it
    last did something. Trust is the product.
-3. **Boxed and flat.** Structure comes from 1px borders and whitespace. No shadows, no gradients, no radius, no tints
-   used as decoration.
+3. **Quiet structure.** Three surfaces (sidebar tint, page, card), 1px `--border` lines and whitespace. Shadow only on
+   things that float. No gradients, no tints used as decoration.
 4. **Typographic hierarchy over chrome.** Size, weight and mono/sans carry rank. Do not add icons, badges or cards to
    create hierarchy that spacing could create.
 5. **Quiet by default, loud on exception.** Healthy state is plain text. Problems get an icon, a word, a border and
@@ -32,7 +33,8 @@ of web and docs. Landing-only styles live in `apps/web/components/landing.module
 ## 2. Tokens
 
 All tokens live in `packages/ui/src/styles/theme.css`. Implementers change values there, never hard-code colours in
-components. The base is the shadcn "neutral" preset with `--radius: 0`; keep that and apply what is below.
+components. The base is the shadcn "neutral" preset. `--radius` is 0 in `theme.css` (web and docs)
+and `0.5rem` in `apps/dashboard/app/shell.css`; components use the `rounded-*` tokens, so each app gets its own shape.
 
 ### 2.1 Colour (OKLCH, achromatic)
 
@@ -53,8 +55,8 @@ numbers are on `--background` unless a surface is named. Re-check them in both t
 | `--primary` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` | filled buttons and strong badges (same as foreground) |
 
 Everything else shadcn defines (`--secondary`, `--accent`, `--popover-foreground`, `--card-foreground`,
-`--sidebar-*`) maps to foreground, muted, card or border. No new greys, no hue. The sidebar uses `--background`,
-`--border` and `--foreground` like the page (the blue dark `--sidebar-primary` of the starting preset is removed).
+`--sidebar-*`) maps to foreground, muted, card or border. No new greys, no hue. The sidebar is the
+one tinted surface (`--sidebar`, `--sidebar-accent` for hover and the current item), the text on it is `--foreground` (the blue dark `--sidebar-primary` of the starting preset is removed).
 
 Why `--border` stays faint: dividers and card edges are decorative, the information they carry is also carried by
 spacing, headings and content, so WCAG does not require 3:1 for them. They are meant to be quiet (1.39 and 1.45:1,
@@ -129,15 +131,18 @@ checkbox heights. Nothing else.
 
 ### 2.4 Borders, radius, shadow, elevation
 
-- Radius: `0` everywhere. Avatars are square too. The only round thing allowed is a status dot (`rounded-full size-2`).
+- Radius, from `--radius: 0.5rem`: `rounded-xl` page frame, cards, dialogs; `rounded-lg` alerts, items, the segmented
+  control track; `rounded-md` controls, badges, menus and their rows, avatars; `rounded-sm` checkbox and `kbd`.
+  `rounded-full` only for a switch and a status dot. Never a raw pixel radius.
 - Border: `1px solid var(--border)` for structure; `--border-strong` for anything interactive. Cards use a real
   `border`, not `ring-1 ring-foreground/10`. Never `border-2` except the selected state below.
 - Dividers between rows: `border-b` on the row, none on the last.
-- Shadow: **none**. Popovers, menus, dialogs: 1px `--border-strong` border on `--popover`. Dialogs get a
+- Shadow: only on what floats. Popovers, menus, dialogs, sheets: 1px `--border` and `shadow-lg` on `--popover`. Cards and
+  the page frame have none. Dialogs get a
   `bg-background/80` scrim, no blur. Starting-preset leftovers (`shadow-sm`, `ring-1 ring-ring/50` on sidebar, field,
   chart tooltip, segmented control) are removed by the shell and chart issues.
 - Selected / current: `border-foreground` plus `bg-muted` (2px for selected cards and rows), not colour. Sidebar
-  current item: 2px left bar in `--foreground` plus `bg-muted` and `aria-current="page"`.
+  current item: `--sidebar-accent` fill, medium weight and `aria-current="page"`; settings sub-nav the same with `bg-muted`.
 - Focus: `outline-2 outline-offset-2 outline-ring` (solid, 2px, via `:focus-visible`). Remove `ring-1 ring-ring/50`.
   Same on every interactive element, including focusable table rows and inputs.
 
@@ -232,15 +237,20 @@ holds. A non admin gets the not found page (`FORBIDDEN` becomes `notFound()`), n
 ### 3.1 Shell
 
 - Header row on every page (sticky, 56px, `border-b`, `bg-background`, the one `header` landmark): sidebar trigger (md
-  and up), global search button (`Search  ⌘K`), theme toggle, user menu. The page title is the `<h1>` below it,
+  and up), global search button (`Search  ⌘K`) beside it, theme toggle on the right. The page title is the `<h1>` below it,
   rendered once by `PageHeader`. The breadcrumb is **not** in this row: it is the first line of `PageHeader` (4.1), only
   when the page is nested (Settings / Extension), so it also shows below `md`, where the top bar has no room for it.
+- Frame: from `md` the page (top bar and `main`) is one `bg-background` panel, `rounded-xl` with a 1px border and an 8px
+  gap, on the sidebar tint.
+- Sidebar groups: "Job search" (Today, Queue with the number still queued, Answers, Stats), Admin for admins, and Settings
+  at the bottom above the user. The count shows after hydration, so server and browser never disagree about it.
 - Sidebar width: an icon rail from `md`, the full 256px sidebar from `xl`. The trigger overrides that until the window
   crosses `xl` again. Both the rail and the full sidebar are rendered and CSS shows one (`xl`), so the first
   paint is already right and layout shift is 0; it never animates.
 - User menu (dropdown): name and email, Settings, Appearance, Keyboard shortcuts (opens the help dialog, 3.2, with
   shortcuts on or off), Sign out (one click, no confirm). Below `md` it also holds the theme choice
-  (System, Light, Dark). Sign out is not a bare icon button in the sidebar footer, and the sidebar has no footer.
+  (System, Light, Dark). From `md` it opens from the sidebar footer (avatar,
+  name, email; only the avatar on the rail), below `md` from the avatar in the top bar.
 - Skip link "Skip to content" first in tab order (rendered by the root layout, `z-skip` while focused), target
   `<main id="main" tabIndex={-1}>` (the auth layout has one too); focus moves to the `h1` on route change
   (`RouteFocus`), and again if a loading skeleton's `h1` is replaced while focus is lost, but never takes focus from
@@ -329,7 +339,7 @@ h1 Title                                      [primary action]
 one line description, muted, max 70ch         [secondary actions]
 ```
 
-`border-b` below, `pb-6`. Actions wrap under the title below `md`, full-width primary action on `<sm`. Description is
+No line below it. Actions wrap under the title below `md`, full-width primary action on `<sm`. Description is
 optional and one sentence. The primary action is the only filled button in the header.
 
 ### 4.2 Page body
@@ -337,8 +347,8 @@ optional and one sentence. The primary action is the only filled button in the h
 Pages are a vertical stack: `Section` blocks separated by `gap-8`. A section is an `<h2>` (+ optional one-line
 description) and its content. **Do not wrap every section in a Card.** Cards are for self-contained objects (a
 connection, a token, a suggestion). Tables and lists sit directly on the page with a top and bottom border. Settings
-forms use the two-column pattern: left label and description (max 240px), right controls (max 480px); stacked below
-`lg`. Headings: pages use `Section` for `h2`; `CardTitle` renders a `div` by default (it holds big numbers) and takes
+pages are one column of sections beside the sub-nav. A long form (Profile) puts its fields in two columns, says who can
+see the values once per section, not under every field, and has an "On this page" nav. Headings: pages use `Section` for `h2`; `CardTitle` renders a `div` by default (it holds big numbers) and takes
 `as="h2" | "h3" | "h4"` when a card title is a real heading.
 
 ### 4.3 Lists and tables
@@ -403,9 +413,9 @@ One component, `StatusBadge`, one visual language everywhere (jobs, applications
 
 | tone | box | text | icon | examples |
 | --- | --- | --- | --- | --- |
-| neutral | `--border-strong` | foreground | outline icon | queued, learned, paused, not checked yet |
-| strong | `bg-foreground` | `text-background` | check | confirmed, applied, active, watching |
-| success | `--success` border | foreground | check-circle in `--success` | connected, offer |
+| neutral | `--border-strong` | foreground | outline icon | queued, learned, paused, not checked yet; applied and confirmed on a `secondary` fill |
+| strong | `bg-foreground` | `text-background` | check | none today, for a state that has to lead its page |
+| success | `--success` border | foreground | check-circle in `--success` | connected, active, watching, offer |
 | warning | `--warning` border | foreground | alert-triangle in `--warning` | needs attention, expiring, needs reconnect |
 | danger | `--destructive` border | foreground | x-circle in `--destructive` | rejected, failed, problem, revoked |
 
@@ -460,8 +470,8 @@ series 2 value. `--destructive` only for a series that literally means rejected 
 
 - Charts allowed: bar (counts per day/week), horizontal bar (ranking), stacked bar (status split), funnel as
   horizontal bars with conversion %, line (trend, at most 3 series). No pies, no donuts, no gradients, no 3D.
-- Every chart has: a title that states the finding ("You edit 38% of what skiffr fills, up 1 point"), an axis with
-  units, a "Show as table" disclosure, `role="img"` with a text alternative, a minimum-sample note when n is small
+- Every chart has: a short title with the finding as a figure and one line under it ("92%", "You kept 258 of the 280
+  fields skiffr filled"), an axis with units, a "Show as table" disclosure, `role="img"` with a text alternative, a minimum-sample note when n is small
   ("Based on 4 applications"), and an empty state in place (not a missing card).
 - Numbers: `tabular-nums`, locale formatted, deltas as `+3` / `-2` with a word, not coloured arrows.
 - Tooltips open on focus as well as hover; the table fallback is the keyboard path to every value.
@@ -485,13 +495,16 @@ joined to `answers.list` by id).
 
 Anything that connects (extension, Gmail, Reactive Resume, each source) shows the same block: state badge
 (Connected / Needs attention / Not connected), last activity relative ("last filled 2h ago"), the next scheduled run
-when there is one, the one action to fix it, and the reason in plain words when it is broken. A compact version (dot +
+when there is one, the one action to fix it, and the reason in plain words when it is broken. The block claims only what
+the data proves: the extension is connected when a token was used by the extension in the last day
+(`lib/extension-connection.ts`). A compact version (dot +
 word) sits in the user menu and on Today.
 
 ### 4.11 Auth pages (sign in, sign up, reset password)
 
-Outside the shell, in `app/(auth)`. A `max-w-6xl` column with the `skiffr` wordmark and one line of what it does on top,
-a left aligned `max-w-sm` card, and a footer with Website and Privacy links. One `h1` per page ("Sign in", "Create your
+Outside the shell, in `app/(auth)`. Two panels from `lg`: on the sidebar tint the `skiffr` wordmark, one line of what it
+does, three plain facts and the Website and Privacy links; in the framed page a centred `max-w-sm` card. Below `lg` they
+stack and the three facts are left out. One `h1` per page ("Sign in", "Create your
 account"); the card has no other heading.
 
 - Fields: label above, `type`/`inputmode`/`autocomplete` set (`username` and `current-password` or `new-password`),

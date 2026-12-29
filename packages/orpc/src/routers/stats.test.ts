@@ -248,6 +248,7 @@ test("autofill counts what was filled, left alone, corrected and cleared, per so
       event("ai", "corrected", "2026-11-10T10:05:00Z"),
       event("ai", "cleared", "2026-11-10T10:05:00Z"),
       event("ai", "accepted", "2026-11-05T23:59:59Z"),
+      { ...event("ai", "corrected", "2026-11-10T10:05:00Z"), filledValue: "", finalValue: "typed by hand" },
     ])
   expect((await overview(ana)).autofill).toEqual({
     fields: 4,

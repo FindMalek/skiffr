@@ -137,6 +137,11 @@ test("parseFilters clips an overlong search to the input's 100 characters and a 
   expect(parseFilters({ source: "s".repeat(300) }).source).toBe("s".repeat(200))
 })
 
+test("parseFilters drops a value the api would refuse and never cuts an emoji in half", () => {
+  expect(parseFilters({ q: "\u0000", source: " " })).toEqual(DEFAULT_FILTERS)
+  expect(parseFilters({ q: `${"a".repeat(99)}😀` }).q).toBe("a".repeat(99))
+})
+
 test("filtersQuery leaves defaults out and round-trips through parseFilters", () => {
   expect(filtersQuery(DEFAULT_FILTERS)).toBe("")
   expect(filtersQuery({ status: "queued", source: "", q: "  " })).toBe("")

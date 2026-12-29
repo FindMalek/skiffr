@@ -178,6 +178,7 @@ function legs(db: Db, userId: string, since: Date, now: Date, cursor: Cursor | n
       .where(
         and(
           eq(fieldEvent.userId, userId),
+          ne(fieldEvent.filledValue, ""),
           gte(fieldEvent.createdAt, since),
           before(fieldEvent.createdAt, HOUR_S * 1000),
         ),

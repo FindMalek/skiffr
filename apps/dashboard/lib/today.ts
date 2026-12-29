@@ -76,8 +76,8 @@ export function setupItems(input: SetupInput): SetupItem[] {
       label: "Add your first job",
       detail:
         input.jobs > 0 ? `${plural(input.jobs, "job")} on the queue` : "Paste a link, or let Gmail alerts add one",
-      action: "Open the queue",
-      href: "/queue",
+      action: "Add a job",
+      href: "/queue?add=1",
       lastSeenAt: null,
       tone: "neutral",
       toneWord: "To do",
@@ -133,11 +133,9 @@ export function queuedVia(source: string): string {
   return "from another source"
 }
 
-/** A sentence for a failed check. Unknown keys get the generic line, never the key itself. */
+/** A sentence for a failed careers page. The api sends its label or host, or nothing when it has neither. */
 export function failedSourceText(source: string): string {
-  if (source.startsWith("gmail:")) return "Gmail alerts failed to check"
-  if (source.startsWith("watch:")) return `Careers page (${source.slice("watch:".length)}) failed to check`
-  return "A job source failed to check"
+  return source ? `Careers page (${source}) failed to check` : "A careers page failed to check"
 }
 
 const STAGE_TEXT = {

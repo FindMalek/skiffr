@@ -15,7 +15,7 @@ import {
   restoreRow,
   snapshotRow,
   sortAnswers,
-  suggestionCopy,
+  suggestionText,
   trendSentence,
 } from "./answers"
 
@@ -89,14 +89,11 @@ test("bidi overrides and zero width characters are shown as code points, long te
   expect(clip("x".repeat(5000), 240).text).toHaveLength(240)
 })
 
-test("suggestion text matches what each button does", () => {
-  expect(suggestionCopy("keep", 2).primary).toEqual({ label: "Keep", decision: "keep" })
-  expect(suggestionCopy("keep", 2).secondary.decision).toBeNull()
-  expect(suggestionCopy("flip_flop", 4).primary).toEqual({ label: "Stop filling", decision: "reject" })
-  expect(suggestionCopy("flip_flop", 4).question).toContain("4 different answers")
-  expect(suggestionCopy("cleared", 3).primary.decision).toBe("reject")
+test("suggestion text says what happened and what the buttons change", () => {
+  expect(suggestionText("flip_flop", 4)).toContain("4 different answers")
   // a cleared card only exists after skiffr already stopped: the text says so and says what stopping adds
-  expect(suggestionCopy("cleared", 3).question).toContain("already stopped")
+  expect(suggestionText("cleared", 3)).toContain("already stopped")
+  expect(suggestionText("cleared", 3)).toContain("never offer it")
 })
 
 test("trend compares the first half of the applications with the second, in percent", () => {

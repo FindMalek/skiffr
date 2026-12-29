@@ -50,7 +50,7 @@ export function UpNextView({
         {!next.ok ? (
           <ErrorBox what="your queue" retry={retry} />
         ) : next.value ? (
-          <div className="flex flex-col gap-4 border p-4 md:p-6">
+          <div className="flex flex-col gap-4 rounded-xl border p-4 md:p-6">
             <div className="flex min-w-0 flex-col gap-1">
               {counts.ok && (
                 <p className="text-muted-foreground text-xs tabular-nums">{queueLine(counts.value.status)}</p>
@@ -75,7 +75,7 @@ export function UpNextView({
             title="Your queue is empty"
             text="Paste a job link on the queue, or let Gmail alerts and careers pages add jobs. The next one to open shows here."
             action={
-              <Button render={<Link href="/queue" />} nativeButton={false}>
+              <Button render={<Link href="/queue?add=1" />} nativeButton={false}>
                 Add a job
               </Button>
             }
@@ -97,7 +97,7 @@ export function SetupView({ items, failed, retry }: { items: SetupItem[]; failed
           <ErrorBox key={what} what={what} retry={retry} />
         ))}
         {incomplete.length > 0 && (
-          <ul className="divide-y border">
+          <ul className="divide-y rounded-xl border">
             {incomplete.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
                 <div className="flex min-w-0 flex-col gap-1">
@@ -142,14 +142,14 @@ export function WeekView({
           <ErrorBox what="this week" retry={retry} />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1 border p-4 md:p-6">
+            <div className="flex flex-col gap-1 rounded-xl border p-4 md:p-6">
               <p className="text-muted-foreground text-xs">Applications</p>
               <p className="font-heading font-semibold text-3xl tabular-nums">{applications.value.thisWeek}</p>
               <p className="text-muted-foreground text-xs tabular-nums">
                 {deltaText(applications.value.thisWeek, applications.value.previous)}
               </p>
             </div>
-            <div className="flex flex-col gap-1 border p-4 md:p-6">
+            <div className="flex flex-col gap-1 rounded-xl border p-4 md:p-6">
               <p className="text-muted-foreground text-xs">Fields skiffr filled</p>
               <p className="font-heading font-semibold text-3xl tabular-nums">{autofill.value.fields}</p>
               <p className="text-muted-foreground text-xs tabular-nums">
@@ -174,7 +174,7 @@ export function AttentionView({ items, retry }: { items: Loaded<AttentionItem[]>
         ) : items.value.length === 0 ? (
           <p className="text-sm">Nothing needs attention.</p>
         ) : (
-          <ul className="divide-y border">
+          <ul className="divide-y rounded-xl border">
             {items.value.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
                 <StatusBadge tone="warning">Needs attention</StatusBadge>
@@ -208,7 +208,7 @@ export function ActivityView({ activity, retry }: { activity: Loaded<ActivityEve
             }
           />
         ) : (
-          <ul className="divide-y border">
+          <ul className="divide-y rounded-xl border">
             {activity.value.map((event) => (
               <li key={event.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
                 <span className="min-w-0 break-words text-sm">{describeActivity(event)}</span>
@@ -224,7 +224,7 @@ export function ActivityView({ activity, retry }: { activity: Loaded<ActivityEve
 
 export function EmptyBox({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border p-4 md:p-6">
+    <div className="flex flex-col gap-3 rounded-xl border p-4 md:p-6">
       <p className="font-medium">{title}</p>
       <p className="max-w-prose text-muted-foreground text-sm">{text}</p>
       {action && <div className="flex flex-wrap gap-2">{action}</div>}
@@ -234,7 +234,7 @@ export function EmptyBox({ title, text, action }: { title: string; text: string;
 
 export function ErrorBox({ what, retry }: { what: string; retry: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border p-4 md:p-6">
+    <div className="flex flex-col gap-3 rounded-xl border p-4 md:p-6">
       <p role="alert" className="flex items-center gap-2 font-medium text-sm">
         <TriangleAlertIcon aria-hidden="true" className="size-4 text-destructive" />
         Could not load {what}.
@@ -275,7 +275,7 @@ export function UpNextSkeleton() {
       description="The job to open now. The queue holds the rest, in order."
       slot={SKELETON_HEIGHT.upNext}
     >
-      <div className="h-full border bg-border" />
+      <div className="h-full rounded-xl border bg-border" />
     </SectionSkeleton>
   )
 }
@@ -288,8 +288,8 @@ export function WeekSkeleton() {
       slot={SKELETON_HEIGHT.week}
     >
       <div className="grid h-full grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="border bg-border" />
-        <div className="border bg-border" />
+        <div className="rounded-xl border bg-border" />
+        <div className="rounded-xl border bg-border" />
       </div>
     </SectionSkeleton>
   )
@@ -302,7 +302,7 @@ export function AttentionSkeleton() {
       description="Things that stop skiffr working until you act."
       slot={SKELETON_HEIGHT.attention}
     >
-      <div className="h-full bg-border" />
+      <div className="h-full rounded-xl bg-border" />
     </SectionSkeleton>
   )
 }
@@ -314,7 +314,7 @@ export function ReviewSkeleton() {
       description="Answers that need a decision from you."
       slot={SKELETON_HEIGHT.answers}
     >
-      <div className="h-full bg-border" />
+      <div className="h-full rounded-xl bg-border" />
     </SectionSkeleton>
   )
 }
@@ -326,7 +326,7 @@ export function ActivitySkeleton() {
       description="What happened in your account in the last 30 days, newest first."
       slot={SKELETON_HEIGHT.activity}
     >
-      <div className="h-full border bg-border" />
+      <div className="h-full rounded-xl border bg-border" />
     </SectionSkeleton>
   )
 }

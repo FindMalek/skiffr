@@ -29,7 +29,7 @@ function UsageMeter({ row }: { row: UsageRow }) {
           aria-valuemin={0}
           aria-valuemax={row.limit}
           aria-valuenow={row.value}
-          className="h-3 border border-border-strong forced-colors:border-[ButtonText]"
+          className="h-3 overflow-hidden rounded-sm border border-border-strong forced-colors:border-[ButtonText]"
         >
           <div
             className="h-full w-(--used) bg-foreground forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]"

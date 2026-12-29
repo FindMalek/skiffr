@@ -361,7 +361,7 @@ test("an answer nobody touched for half a year is suggested as stale", async () 
   expect(suggestion).toMatchObject({ kind: "stale", answer: { normalizedLabel: "old answer" } })
 })
 
-test("stats count corrections per application, oldest first, and only for the owner", async () => {
+test("stats count corrections of filled fields per application, oldest first, and only for the owner", async () => {
   const as = await newUser()
   const ben = await newUser()
   const apply = async (n: number, appliedAt: Date) => {
@@ -384,9 +384,13 @@ test("stats count corrections per application, oldest first, and only for the ow
   }
   const older = await apply(1, new Date("2026-01-01T00:00:00Z"))
   const newer = await apply(2, new Date("2026-02-01T00:00:00Z"))
-  await record(as, [event("A", "", "1"), event("B", "", "2"), event("C", "", "3"), event("D", "x", "x")], {
-    applicationId: older,
-  })
+  await record(
+    as,
+    [event("A", "0", "1"), event("B", "0", "2"), event("C", "0", "3"), event("D", "x", "x"), event("F", "", "typed")],
+    {
+      applicationId: older,
+    },
+  )
   await record(as, [event("A", "1", "1"), event("B", "2", "2"), event("C", "3", "3"), event("D", "x", "y")], {
     applicationId: newer,
   })

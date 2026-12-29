@@ -13,8 +13,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@skiffr/ui/components/dropdown-menu"
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@skiffr/ui/components/sidebar"
 import { useIsMobile } from "@skiffr/ui/hooks/use-mobile"
-import { KeyboardIcon, LogOutIcon, PaletteIcon, SettingsIcon } from "lucide-react"
+import { ChevronsUpDownIcon, KeyboardIcon, LogOutIcon, PaletteIcon, SettingsIcon } from "lucide-react"
 import Link from "next/link"
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
@@ -34,8 +35,68 @@ const THEMES = [
   { value: "dark", label: "Dark" },
 ] as const
 
-/** Sign out is one click. The theme choice lives here too because the mobile top bar has no theme button. */
+function UserAvatar({ me }: { me: ShellUser }) {
+  return (
+    <Avatar>
+      {me.image && <AvatarImage src={me.image} alt="" />}
+      <AvatarFallback>{me.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+    </Avatar>
+  )
+}
+
 export function UserMenu({ me }: { me: ShellUser }) {
+  return (
+    <AccountMenu
+      me={me}
+      align="end"
+      trigger={
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon" aria-label={`Account menu, ${me.name}`} className="p-0" />}
+        >
+          <UserAvatar me={me} />
+        </DropdownMenuTrigger>
+      }
+    />
+  )
+}
+
+export function SidebarUserMenu({ me }: { me: ShellUser }) {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <AccountMenu
+          me={me}
+          side="right"
+          align="end"
+          trigger={
+            <DropdownMenuTrigger
+              render={
+                <SidebarMenuButton size="lg" aria-label={`Account menu, ${me.name}`} className="justify-center" />
+              }
+            >
+              <UserAvatar me={me} />
+              <span className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate font-medium">{me.name}</span>
+                <span className="truncate text-muted-foreground text-xs">{me.email}</span>
+              </span>
+              <ChevronsUpDownIcon className="group-data-[collapsible=icon]:hidden" />
+            </DropdownMenuTrigger>
+          }
+        />
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
+
+/** Sign out is one click. The theme choice lives here too because the mobile top bar has no theme button. */
+function AccountMenu({
+  me,
+  trigger,
+  ...content
+}: { me: ShellUser; trigger: React.ReactElement } & Pick<
+  React.ComponentProps<typeof DropdownMenuContent>,
+  "align" | "side"
+>) {
   const { theme, setTheme } = useTheme()
   const isMobile = useIsMobile()
   const help = useShortcutsHelp()
@@ -53,15 +114,8 @@ export function UserMenu({ me }: { me: ShellUser }) {
   }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" aria-label={`Account menu, ${me.name}`} className="p-0" />}
-      >
-        <Avatar>
-          {me.image && <AvatarImage src={me.image} alt="" />}
-          <AvatarFallback>{me.name.slice(0, 1).toUpperCase()}</AvatarFallback>
-        </Avatar>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
+      {trigger}
+      <DropdownMenuContent {...content} className="w-64">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex flex-col gap-0.5">
             <span className="truncate font-medium text-foreground text-sm">{me.name}</span>

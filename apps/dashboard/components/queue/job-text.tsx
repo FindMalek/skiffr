@@ -2,9 +2,20 @@ import { displayText, linkHost, neutralizeText, safeHref } from "@skiffr/common/
 import { ExternalLinkIcon } from "lucide-react"
 
 /** Text from an email or web page. Always a React text child (never markup), with hidden and bidi characters shown as code points and a long value clipped on a character boundary. */
-export function SafeText({ value, max, className }: { value: string; max: number; className?: string }) {
+export function SafeText({
+  value,
+  max,
+  className,
+  hint,
+}: {
+  value: string
+  max: number
+  className?: string
+  /** Shows the longer text on hover, for a cell that cuts it. */
+  hint?: boolean
+}) {
   return (
-    <span dir="auto" className={className}>
+    <span dir="auto" className={className} title={hint ? displayText(value, 200) : undefined}>
       {displayText(value, max)}
     </span>
   )

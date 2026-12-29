@@ -23,7 +23,7 @@ function ErrorState({
     <div
       data-slot="error-state"
       role="alert"
-      className={cn("flex w-full min-w-0 items-start gap-3 rounded-none border border-destructive p-4 text-sm sm:p-6", className)}
+      className={cn("flex w-full min-w-0 items-start gap-3 rounded-lg border border-destructive p-4 text-sm sm:p-6", className)}
       {...props}
     >
       <CircleXIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-destructive" />

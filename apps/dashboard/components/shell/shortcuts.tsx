@@ -125,7 +125,7 @@ function PendingSequence() {
       className="pointer-events-none fixed bottom-(--toast-bottom) left-1/2 z-toast max-w-11/12 -translate-x-1/2"
     >
       {pending && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-border-strong bg-popover px-3 py-2 text-popover-foreground text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-popover shadow-lg px-3 py-2 text-popover-foreground text-sm">
           <ShortcutKeys keys={pending.typed} />
           <span className="text-muted-foreground">then</span>
           {pending.next.map((shortcut) => (
