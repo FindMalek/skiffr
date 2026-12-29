@@ -3,7 +3,7 @@
 import type { GmailRecent, GmailStatus } from "@skiffr/common/schemas"
 import { errorMessage } from "@skiffr/orpc/errors"
 import { orpc } from "@skiffr/orpc/react"
-import { Alert, AlertDescription, AlertTitle } from "@skiffr/ui/components/alert"
+import { Alert, AlertDescription } from "@skiffr/ui/components/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,17 +15,20 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@skiffr/ui/components/alert-dialog"
-import { Badge } from "@skiffr/ui/components/badge"
 import { Button, buttonVariants } from "@skiffr/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@skiffr/ui/components/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@skiffr/ui/components/empty"
 import { Field, FieldLabel } from "@skiffr/ui/components/field"
 import { Input } from "@skiffr/ui/components/input"
+import { Section } from "@skiffr/ui/components/section"
+import { StatusBadge } from "@skiffr/ui/components/status-badge"
+import { cn } from "@skiffr/ui/lib/utils"
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { MailIcon, RefreshCwIcon, TriangleAlertIcon, XIcon } from "lucide-react"
-import { type FormEvent, useEffect, useState } from "react"
+import { type FormEvent, type ReactNode, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { LocalDate } from "@/components/local-date"
+import { Disclosure } from "@/components/settings/disclosure"
+import { RelativeTime } from "@/components/time"
 import { errorFor, noticeFor } from "@/lib/gmail-copy"
 
 const CONNECT_URL = "/api/gmail/connect"
@@ -47,46 +50,55 @@ const OUTCOMES: Record<GmailRecent[number]["outcome"], string> = {
   failed: "Could not read",
 }
 
+const STATES = {
+  active: { tone: "success", label: "Connected" },
+  needs_reconnect: { tone: "warning", label: "Needs reconnecting" },
+  disabled: { tone: "neutral", label: "Off" },
+} as const
+
 /** An href from an email is only ever followed if it is a plain web link. */
 const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? url : undefined)
 
+function ConnectLink({ children }: { children: ReactNode }) {
+  return (
+    <a href={CONNECT_URL} className={buttonVariants({ className: "self-start" })}>
+      <MailIcon data-icon="inline-start" />
+      {children}
+    </a>
+  )
+}
+
 function PrivacyNote() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>What skiffr does with your mail</CardTitle>
-        <CardDescription>In plain words.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
-          <li>
-            <strong>Reads</strong> only unread inbox emails from the last 14 days that Gmail matches to the senders you
-            watch. A match on a display name is opened too, and skipped when the address is not one you watch.
-          </li>
-          <li>
-            <strong>Stores</strong> the job title, company, link and Gmail's message id. Not the email body, the subject
-            or the sender. The refresh token is encrypted on this server.
-          </li>
-          <li>
-            <strong>Changes</strong> an email only when it held jobs: marks it read, takes it out of the inbox and adds
-            the <code className="font-mono">skiffr/jobs</code> label. It never deletes or sends anything. Emails with no
-            jobs stay exactly where they are.
-          </li>
-          <li>
-            <strong>Revoke</strong> any time with Disconnect here, or at{" "}
-            <a
-              className="underline underline-offset-4"
-              href="https://myaccount.google.com/permissions"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              myaccount.google.com/permissions
-            </a>
-            . Your queued jobs and emails stay as they are.
-          </li>
-        </ul>
-      </CardContent>
-    </Card>
+    <Disclosure title="What skiffr does with your mail">
+      <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
+        <li>
+          <strong>Reads</strong> only unread inbox emails from the last 14 days that Gmail matches to the senders you
+          watch. A match on a display name is opened too, and skipped when the address is not one you watch.
+        </li>
+        <li>
+          <strong>Stores</strong> the job title, company, link and Gmail's message id. Not the email body, the subject
+          or the sender. The refresh token is encrypted on this server.
+        </li>
+        <li>
+          <strong>Changes</strong> an email only when it held jobs: marks it read, takes it out of the inbox and adds
+          the <code className="font-mono">skiffr/jobs</code> label. It never deletes or sends anything. Emails with no
+          jobs stay exactly where they are.
+        </li>
+        <li>
+          <strong>Revoke</strong> any time with Disconnect here, or at{" "}
+          <a
+            className="underline underline-offset-4"
+            href="https://myaccount.google.com/permissions"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            myaccount.google.com/permissions
+          </a>
+          . Your queued jobs and emails stay as they are.
+        </li>
+      </ul>
+    </Disclosure>
   )
 }
 
@@ -113,128 +125,125 @@ function Senders() {
     add.mutate({ sender }, { onSuccess: () => form.reset() })
   }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Watched senders</CardTitle>
-        <CardDescription>
-          Only mail from these is read. An address like jobs@site.com, or a whole domain like site.com.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {data.senders.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No senders: nothing is read until you add one.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {data.senders.map((sender) => (
-              <li key={sender} className="flex max-w-full items-center gap-1 border py-0.5 pr-0.5 pl-2 text-xs">
-                <span className="truncate font-mono" dir="auto">
-                  {sender}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Stop reading ${sender}`}
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate({ sender })}
-                >
-                  <XIcon />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <Field className="min-w-48 flex-1">
-            <FieldLabel htmlFor="sender">Add a sender</FieldLabel>
-            <Input id="sender" name="sender" required maxLength={120} placeholder="jobs@company.com or company.com" />
-          </Field>
-          <Button type="submit" variant="outline" disabled={add.isPending || data.senders.length >= data.max}>
-            Add
-          </Button>
-        </form>
-        {data.senders.length >= data.max && (
-          <p className="text-muted-foreground text-xs">You have {data.max} senders. Remove one to add another.</p>
-        )}
-      </CardContent>
-    </Card>
+    <Section
+      title="Watched senders"
+      description="Only mail from these is read. An address like jobs@site.com, or a whole domain like site.com."
+    >
+      {data.senders.length === 0 ? (
+        <p className="text-muted-foreground text-sm">No senders: nothing is read until you add one.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {data.senders.map((sender) => (
+            <li
+              key={sender}
+              className="flex max-w-full items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2 text-xs"
+            >
+              <span className="truncate font-mono" dir="auto">
+                {sender}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Stop reading ${sender}`}
+                disabled={remove.isPending}
+                onClick={() => remove.mutate({ sender })}
+              >
+                <XIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={submit} className="flex max-w-md flex-wrap items-end gap-2">
+        <Field className="min-w-48 flex-1">
+          <FieldLabel htmlFor="sender">Add a sender</FieldLabel>
+          <Input id="sender" name="sender" required maxLength={120} placeholder="jobs@company.com or company.com" />
+        </Field>
+        <Button type="submit" variant="outline" disabled={add.isPending || data.senders.length >= data.max}>
+          Add
+        </Button>
+      </form>
+      {data.senders.length >= data.max && (
+        <p className="text-muted-foreground text-xs">You have {data.max} senders. Remove one to add another.</p>
+      )}
+    </Section>
   )
 }
 
 function Recent() {
   const { data } = useSuspenseQuery(orpc.gmail.recent.queryOptions({ input: {} }))
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Recent imports</CardTitle>
-        <CardDescription>The latest emails skiffr read and the jobs it took from them.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {data.length === 0 ? (
-          <Empty className="border">
-            <EmptyHeader>
-              <EmptyTitle>Nothing imported yet</EmptyTitle>
-              <EmptyDescription>Job alert emails show up here after the next sync.</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <ul className="divide-y">
-            {data.map((message) => (
-              <li key={message.id} className="flex flex-col gap-2 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary">{SOURCES[message.source] ?? "Other sender"}</Badge>
-                  <Badge variant={message.outcome === "imported" ? "default" : "outline"}>
-                    {OUTCOMES[message.outcome]}
-                  </Badge>
-                  {message.outcome === "imported" || message.outcome === "duplicate" ? (
-                    <span className="text-muted-foreground text-xs">
-                      {message.tidied ? "Moved out of your inbox" : "Still in your inbox, tidied on the next sync"}
-                    </span>
-                  ) : null}
-                  <span className="ml-auto text-muted-foreground text-xs">
-                    <LocalDate value={message.processedAt} time />
-                  </span>
-                </div>
-                {message.jobs.length > 0 && (
-                  <ul className="flex flex-col gap-1">
-                    {message.jobs.map((job) => {
-                      const href = safeHref(job.url)
-                      return (
-                        <li key={job.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
-                          {href ? (
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noopener noreferrer nofollow"
-                              dir="auto"
-                              className="max-w-full truncate font-medium underline-offset-4 hover:underline"
-                            >
-                              {job.title}
-                            </a>
-                          ) : (
-                            <span dir="auto" className="max-w-full truncate font-medium">
-                              {job.title}
-                            </span>
-                          )}
-                          <span dir="auto" className="max-w-full truncate text-muted-foreground">
-                            {job.company}
-                          </span>
-                          {job.unresolved && <Badge variant="outline">Tracking link</Badge>}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+    <Section title="Recent imports" description="The latest emails skiffr read and the jobs it took from them.">
+      {data.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Nothing imported yet</EmptyTitle>
+            <EmptyDescription>Job alert emails show up here after the next sync.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <ul aria-label="Recent imports" className="divide-y rounded-xl border">
+          {data.map((message) => (
+            <ImportRow key={message.id} message={message} />
+          ))}
+        </ul>
+      )}
+    </Section>
   )
 }
 
-function Connection({ status }: { status: GmailStatus }) {
+function ImportRow({ message }: { message: GmailRecent[number] }) {
+  const tidied = message.tidied ? "moved out of your inbox" : "still in your inbox, tidied on the next sync"
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 px-4 py-3 text-sm @3xl:grid-cols-[minmax(0,1fr)_9rem_7rem]">
+      <div className="flex min-w-0 flex-col gap-1 @max-3xl:col-span-2">
+        {message.jobs.length > 0 && (
+          <ul className="flex flex-col gap-1">
+            {message.jobs.map((job) => {
+              const href = safeHref(job.url)
+              return (
+                <li key={job.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      dir="auto"
+                      className="max-w-full truncate font-medium underline-offset-4 hover:underline"
+                    >
+                      {job.title}
+                    </a>
+                  ) : (
+                    <span dir="auto" className="max-w-full truncate font-medium">
+                      {job.title}
+                    </span>
+                  )}
+                  <span dir="auto" className="max-w-full truncate text-muted-foreground">
+                    {job.company}
+                  </span>
+                  {job.unresolved && <span className="text-muted-foreground text-xs">Tracking link</span>}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {message.outcome === "failed" ? (
+          <StatusBadge tone="danger">{OUTCOMES.failed}</StatusBadge>
+        ) : (
+          <p className="text-muted-foreground text-xs">
+            {OUTCOMES[message.outcome]}
+            {(message.outcome === "imported" || message.outcome === "duplicate") && `, ${tidied}`}
+          </p>
+        )}
+      </div>
+      <span className="text-muted-foreground">{SOURCES[message.source] ?? "Other sender"}</span>
+      <RelativeTime value={message.processedAt} className="text-end text-muted-foreground" />
+    </li>
+  )
+}
+
+function Connection({ status, docsUrl }: { status: GmailStatus; docsUrl: string }) {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: orpc.gmail.key() })
   const [open, setOpen] = useState(false)
@@ -264,42 +273,63 @@ function Connection({ status }: { status: GmailStatus }) {
     }),
   )
   const needsReconnect = status.status === "needs_reconnect"
+  const state = needsReconnect ? STATES.needs_reconnect : status.status === "disabled" ? STATES.disabled : STATES.active
+  const reason = needsReconnect
+    ? `${errorFor(status.lastError ?? "auth")} skiffr stopped reading your mail until you connect again.`
+    : status.lastError && errorFor(status.lastError)
   return (
-    <Card>
+    <Card className={needsReconnect ? "border-warning" : undefined}>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
+        <CardTitle as="h2" className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="min-w-0 truncate" dir="auto">
             {status.email}
           </span>
-          <Badge variant={needsReconnect ? "destructive" : "default"}>
-            {needsReconnect ? "Needs reconnecting" : status.status === "disabled" ? "Off" : "Connected"}
-          </Badge>
+          <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
         </CardTitle>
         <CardDescription>
+          {status.counts.jobs} jobs from {status.counts.emails} emails
+          {status.configured && !needsReconnect && `, checked about every ${status.syncEveryMinutes} minutes`}
+          {" · "}
           {status.lastSyncAt ? (
             <>
-              Last synced <LocalDate value={status.lastSyncAt} time />
+              Last synced <RelativeTime value={status.lastSyncAt} />
             </>
           ) : (
             "Not synced yet"
           )}
-          {" · "}
-          {status.counts.jobs} jobs from {status.counts.emails} emails
-          {" · "}
-          checks every {status.syncEveryMinutes} min
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {status.lastError && !needsReconnect && (
-          <p role="status" className="text-muted-foreground text-xs">
-            {errorFor(status.lastError)}
+        {reason && (
+          <p role="status" className="max-w-prose text-sm">
+            {reason}
+          </p>
+        )}
+        {!status.configured && (
+          <p className="max-w-prose text-muted-foreground text-sm">
+            Google sign-in is not set up on this server, so skiffr can't check or reconnect this mailbox. Whoever runs
+            it can follow the{" "}
+            <a
+              href={docsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-foreground underline underline-offset-4"
+            >
+              setup guide
+            </a>
+            .
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => sync.mutate(undefined)} disabled={sync.isPending || needsReconnect}>
-            <RefreshCwIcon data-icon="inline-start" className={sync.isPending ? "animate-spin" : undefined} />
-            {sync.isPending ? "Syncing…" : "Sync now"}
-          </Button>
+          {status.configured &&
+            (needsReconnect ? (
+              <ConnectLink>Reconnect Gmail</ConnectLink>
+            ) : (
+              <Button onClick={() => sync.mutate(undefined)} disabled={sync.isPending}>
+                <RefreshCwIcon data-icon="inline-start" className={sync.isPending ? "animate-spin" : undefined} />
+                {sync.isPending ? "Syncing…" : "Sync now"}
+              </Button>
+            ))}
           <AlertDialog open={open} onOpenChange={(next) => !disconnect.isPending && setOpen(next)}>
             <AlertDialogTrigger render={<Button variant="outline" />}>Disconnect</AlertDialogTrigger>
             <AlertDialogContent>
@@ -338,80 +368,60 @@ export function GmailSettings({ notice, docsUrl }: { notice: string | null; docs
     url.searchParams.delete("gmail")
     window.history.replaceState(window.history.state, "", url)
   }, [notice])
-  const connectButton = (label: string) => (
-    <a href={CONNECT_URL} className={buttonVariants({ className: "self-start" })}>
-      <MailIcon data-icon="inline-start" />
-      {label}
-    </a>
-  )
 
   return (
-    <div className="grid gap-4 p-4 md:p-6 @4xl:grid-cols-3">
-      <div className="grid content-start gap-4 @4xl:col-span-2">
-        {message && (
-          <Alert variant={message.ok ? "default" : "destructive"} role="status">
-            {message.ok ? <MailIcon /> : <TriangleAlertIcon />}
-            <AlertDescription>{message.text}</AlertDescription>
-          </Alert>
-        )}
+    <div className="flex flex-col gap-8 p-4 md:p-6">
+      {message && (
+        <Alert variant={message.ok ? "default" : "destructive"} role="status">
+          {message.ok ? <MailIcon /> : <TriangleAlertIcon />}
+          <AlertDescription>{message.text}</AlertDescription>
+        </Alert>
+      )}
 
-        {!status.configured && !status.connected && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Not set up on this server</CardTitle>
-              <CardDescription>
-                Whoever runs skiffr has to create a Google Cloud OAuth client and set GOOGLE_CLIENT_ID,
-                GOOGLE_CLIENT_SECRET and GMAIL_ENCRYPTION_KEY. Until then Gmail can't be connected.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <a
-                href={docsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({ variant: "outline", className: "self-start" })}
-              >
-                Read the setup guide
-              </a>
-            </CardContent>
-          </Card>
-        )}
+      {!status.configured && !status.connected && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">Not set up on this server</CardTitle>
+            <CardDescription>
+              Whoever runs skiffr has to create a Google Cloud OAuth client and set GOOGLE_CLIENT_ID,
+              GOOGLE_CLIENT_SECRET and GMAIL_ENCRYPTION_KEY. Until then Gmail can't be connected.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <a
+              href={docsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: "outline", className: "self-start" }))}
+            >
+              Read the setup guide
+            </a>
+          </CardContent>
+        </Card>
+      )}
 
-        {status.configured && !status.connected && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Connect Gmail</CardTitle>
-              <CardDescription>
-                Let skiffr read your LinkedIn, Indeed and Glassdoor job alerts and put the jobs in your queue. Google's
-                consent screen says skiffr can read, compose and send email from your Gmail account: that is how Google
-                words the one permission needed to mark an email read and label it. skiffr never sends or deletes
-                anything. Until the app is verified, Google may first show "Google hasn't verified this app": choose
-                Advanced, then continue.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>{connectButton("Connect Gmail")}</CardContent>
-          </Card>
-        )}
+      {status.configured && !status.connected && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">Connect Gmail</CardTitle>
+            <CardDescription>
+              Let skiffr read your LinkedIn, Indeed and Glassdoor job alerts and put the jobs in your queue. Google's
+              consent screen says skiffr can read, compose and send email from your Gmail account: that is how Google
+              words the one permission needed to mark an email read and label it. skiffr never sends or deletes
+              anything. Until the app is verified, Google may first show "Google hasn't verified this app": choose
+              Advanced, then continue.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ConnectLink>Connect Gmail</ConnectLink>
+          </CardContent>
+        </Card>
+      )}
 
-        {status.connected && status.status === "needs_reconnect" && (
-          <Alert variant="destructive">
-            <TriangleAlertIcon />
-            <AlertTitle>Reconnect Gmail</AlertTitle>
-            <AlertDescription>
-              <p>{errorFor(status.lastError ?? "auth")} skiffr stopped reading your mail until you connect again.</p>
-              {status.configured && <div className="mt-2">{connectButton("Reconnect Gmail")}</div>}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {status.connected && <Connection status={status} />}
-        {status.connected && <Recent />}
-      </div>
-
-      <div className="grid content-start gap-4 @4xl:col-span-1">
-        {status.connected && <Senders />}
-        <PrivacyNote />
-      </div>
+      {status.connected && <Connection status={status} docsUrl={docsUrl} />}
+      {status.connected && <Senders />}
+      {status.connected && <Recent />}
+      <PrivacyNote />
     </div>
   )
 }
