@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
-import { execFile } from "node:child_process" import { readFileSync } from "node:fs"
+import { execFile } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, test } from "node:test"
 import { promisify } from "node:util"
 import { findStickyComment } from "./preview-api.mjs"
