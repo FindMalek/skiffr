@@ -9,8 +9,7 @@ Colour appears only when it means something (state, status, destructive) and is 
 Scope: these rules are for `apps/dashboard`. The tokens and base styles live in `packages/ui`, and
 `packages/ui/src/styles/globals.css` is imported by `apps/web` and `apps/docs` too, so a token change or the 14px
 base moves the landing page and the docs. A PR that changes shared styles must include before and after screenshots
-of web and docs. The landing-only utilities (`bg-glow`, `bg-dots`) stay for `apps/web`; "no gradients" applies to the
-dashboard.
+of web and docs. Landing-only styles live in `apps/web/components/landing.module.css`; "no gradients" applies to the dashboard.
 
 ## 1. Principles
 

@@ -1,0 +1,63 @@
+.grid {
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 64px 64px;
+  background-position: center top;
+  mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, black, transparent);
+}
+
+/* The demo's resting styles are its last frame, so without animation it shows a filled form. */
+@keyframes demo-ask {
+  0%,
+  92% {
+    opacity: 1;
+  }
+}
+@keyframes demo-press {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.55;
+  }
+}
+@keyframes demo-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes demo-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes demo-check {
+  from {
+    outline-color: transparent;
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+.ask {
+  opacity: 0;
+  animation: demo-ask 2.4s linear;
+}
+.press {
+  animation: demo-press 2.2s linear;
+}
+.result {
+  animation: demo-in 200ms var(--ease-out) 4.1s backwards;
+}
+.type {
+  animation: demo-type 320ms steps(18) var(--at) backwards;
+}
+/* The extension's own amber outline (`apps/extension/lib/fill/highlight.ts`). */
+.check {
+  outline: 2px solid #78350f;
+  box-shadow: 0 0 0 4px #fbbf24;
+  animation: demo-check 200ms var(--ease-out) var(--at) backwards;
+}
