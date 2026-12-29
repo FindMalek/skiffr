@@ -1,6 +1,7 @@
 import { nextEnv } from "@skiffr/env/next"
 import { buttonVariants } from "@skiffr/ui/components/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@skiffr/ui/components/empty"
+import { cn } from "@skiffr/ui/lib/utils"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = { title: "Data and privacy" }
@@ -24,7 +25,7 @@ export default function PrivacyPage() {
             href={DOCS_URL ? `${DOCS_URL}/docs/privacy` : DOCS_FALLBACK}
             target="_blank"
             rel="noreferrer"
-            className={buttonVariants({ variant: "outline" })}
+            className={cn(buttonVariants({ variant: "outline" }))}
           >
             Read the privacy docs
             <span className="sr-only"> (opens in a new tab)</span>

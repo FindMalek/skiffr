@@ -29,7 +29,7 @@ export function SettingsNav() {
   return (
     <nav
       aria-label="Settings"
-      className="px-4 pt-4 md:px-6 lg:sticky lg:top-14 lg:w-52 lg:shrink-0 lg:self-start lg:pt-6 lg:pr-0"
+      className="px-4 pt-4 md:px-6 lg:sticky lg:top-14 lg:w-50 lg:shrink-0 lg:self-start lg:pt-6 lg:pr-0"
     >
       <div className="lg:hidden">
         <Select

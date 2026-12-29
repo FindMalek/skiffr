@@ -37,6 +37,7 @@ import { NeverFilled } from "./never-filled"
 import { FIELD_PREFIX, fieldId, ProfileFormContext } from "./profile-field"
 import { ProfileMeter } from "./profile-meter"
 import { ExtrasGroup, IdentityGroup, LinksGroup, LocationGroup, SalaryGroup, WorkAuthGroup } from "./profile-sections"
+import { SectionNav } from "./section-nav"
 import { useUnsavedGuard } from "./use-unsaved-guard"
 
 const LABELS = new Map(COUNTED_FIELDS.map((field) => [field.id, field.label]))
@@ -159,135 +160,139 @@ function ProfileEditor({ saved }: { saved: SavedProfile | null }) {
 
   return (
     <ProfileFormContext value={{ form, set, errorFor }}>
-      <div className="flex max-w-4xl flex-col gap-8 p-4 md:p-6">
-        <div className="flex flex-col gap-4">
-          <ProfileMeter saved={profileToForm(saved)} />
-          <p className="max-w-prose text-muted-foreground text-sm">
-            skiffr fills application forms from this page. Every field is optional, and an empty one stays empty: skiffr
-            never makes up a value. It is saved in your own database. See{" "}
-            <a href="#never-filled" className="text-foreground underline underline-offset-4">
-              the fields skiffr never fills
-            </a>
-            .
+      <div className="flex flex-col gap-8 p-4 md:p-6 @3xl:flex-row-reverse @3xl:gap-12">
+        <SectionNav />
+        <div className="flex min-w-0 flex-1 flex-col gap-8">
+          <div className="flex flex-col gap-4">
+            <ProfileMeter saved={profileToForm(saved)} />
+            <p className="max-w-prose text-muted-foreground text-sm">
+              Every field is optional, and only used to fill forms. An empty one stays empty: skiffr never makes up a
+              value. Where a section says your AI provider may see something, it is to match your details to a form's
+              questions. See{" "}
+              <a href="#never-filled" className="text-foreground underline underline-offset-4">
+                the fields skiffr never fills
+              </a>
+              .
+            </p>
+          </div>
+
+          {saved === null ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>No profile saved yet</EmptyTitle>
+                <EmptyDescription>
+                  Without a profile the extension has nothing to fill and stops with "No profile saved yet". Start with
+                  your name and email, add links and your location, then save.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" variant="outline" onClick={() => focusField("firstName")}>
+                  Start with your name
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : null}
+
+          <form
+            noValidate
+            onSubmit={submit}
+            onBlur={(event) => {
+              const id = (event.target as HTMLElement).id
+              if (!id.startsWith(FIELD_PREFIX)) return
+              const field = id.slice(FIELD_PREFIX.length)
+              setTouched((current) => new Set(current).add(field))
+              setAnnouncement(errors.find((error) => error.id === field)?.message ?? "")
+            }}
+            className="flex flex-col"
+          >
+            {submitted && errors.length > 1 ? (
+              <Alert variant="destructive" className="mb-8">
+                <CircleAlertIcon aria-hidden="true" />
+                <AlertTitle>{errors.length} fields need a change before you can save</AlertTitle>
+                <AlertDescription>
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {errors.map((error) => (
+                      <li key={error.id}>
+                        <a
+                          href={`#${fieldId(error.id)}`}
+                          className="text-foreground underline underline-offset-4"
+                          onClick={(event) => {
+                            event.preventDefault()
+                            focusField(error.id)
+                          }}
+                        >
+                          {nameOf(error.id, form)}
+                        </a>
+                        : {error.message}
+                      </li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {saveFailure ? (
+              <Alert variant="destructive" className="mb-8">
+                <CircleAlertIcon aria-hidden="true" />
+                <AlertTitle>The profile was not saved</AlertTitle>
+                <AlertDescription>
+                  {saveFailure} Your changes are still on this page.
+                  {signedOut ? (
+                    <>
+                      {" "}
+                      <a
+                        href="/sign-in"
+                        target="_blank"
+                        rel="noopener"
+                        className="text-foreground underline underline-offset-4"
+                      >
+                        Sign in in a new tab
+                      </a>
+                      , then press Save profile again.
+                    </>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            <IdentityGroup />
+            <LinksGroup />
+            <WorkAuthGroup />
+            <SalaryGroup />
+            <LocationGroup />
+            <ExtrasGroup />
+            <NeverFilled />
+
+            <div
+              ref={actionBar}
+              className="sticky bottom-[calc(var(--tab-bar-h)+env(safe-area-inset-bottom))] z-action -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t bg-background px-4 py-3 max-md:mb-[calc(var(--action-bar-h)*-1)] md:mx-0 md:bottom-0 md:px-0"
+            >
+              <p role="status" className="flex min-h-9 items-center gap-2 text-sm">
+                {status}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!dirty || save.isPending}
+                  onClick={() => {
+                    setForm(profileToForm(saved))
+                    setTouched(new Set())
+                    setSubmitted(false)
+                    setSaveFailure(null)
+                  }}
+                >
+                  Discard changes
+                </Button>
+                <Button type="submit" disabled={save.isPending || !dirty} className="min-w-32">
+                  {save.isPending ? "Saving…" : "Save profile"}
+                </Button>
+              </div>
+            </div>
+          </form>
+          <p role="status" className="sr-only">
+            {announcement}
           </p>
         </div>
-
-        {saved === null ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>No profile saved yet</EmptyTitle>
-              <EmptyDescription>
-                Without a profile the extension has nothing to fill and stops with "No profile saved yet". Start with
-                your name and email, add links and your location, then save.
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button type="button" variant="outline" onClick={() => focusField("firstName")}>
-                Start with your name
-              </Button>
-            </EmptyContent>
-          </Empty>
-        ) : null}
-
-        <form
-          noValidate
-          onSubmit={submit}
-          onBlur={(event) => {
-            const id = (event.target as HTMLElement).id
-            if (!id.startsWith(FIELD_PREFIX)) return
-            const field = id.slice(FIELD_PREFIX.length)
-            setTouched((current) => new Set(current).add(field))
-            setAnnouncement(errors.find((error) => error.id === field)?.message ?? "")
-          }}
-          className="flex flex-col"
-        >
-          {submitted && errors.length > 1 ? (
-            <Alert variant="destructive" className="mb-8">
-              <CircleAlertIcon aria-hidden="true" />
-              <AlertTitle>{errors.length} fields need a change before you can save</AlertTitle>
-              <AlertDescription>
-                <ul className="mt-1 flex flex-col gap-1">
-                  {errors.map((error) => (
-                    <li key={error.id}>
-                      <a
-                        href={`#${fieldId(error.id)}`}
-                        className="text-foreground underline underline-offset-4"
-                        onClick={(event) => {
-                          event.preventDefault()
-                          focusField(error.id)
-                        }}
-                      >
-                        {nameOf(error.id, form)}
-                      </a>
-                      : {error.message}
-                    </li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {saveFailure ? (
-            <Alert variant="destructive" className="mb-8">
-              <CircleAlertIcon aria-hidden="true" />
-              <AlertTitle>The profile was not saved</AlertTitle>
-              <AlertDescription>
-                {saveFailure} Your changes are still on this page.
-                {signedOut ? (
-                  <>
-                    {" "}
-                    <a
-                      href="/sign-in"
-                      target="_blank"
-                      rel="noopener"
-                      className="text-foreground underline underline-offset-4"
-                    >
-                      Sign in in a new tab
-                    </a>
-                    , then press Save profile again.
-                  </>
-                ) : null}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          <IdentityGroup />
-          <LinksGroup />
-          <WorkAuthGroup />
-          <SalaryGroup />
-          <LocationGroup />
-          <ExtrasGroup />
-          <NeverFilled />
-
-          <div
-            ref={actionBar}
-            className="sticky bottom-[calc(var(--tab-bar-h)+env(safe-area-inset-bottom))] z-action -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t bg-background px-4 py-3 max-md:mb-[calc(var(--action-bar-h)*-1)] md:-mx-6 md:bottom-0 md:px-6"
-          >
-            <p role="status" className="flex min-h-9 items-center gap-2 text-sm">
-              {status}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!dirty || save.isPending}
-                onClick={() => {
-                  setForm(profileToForm(saved))
-                  setTouched(new Set())
-                  setSubmitted(false)
-                  setSaveFailure(null)
-                }}
-              >
-                Discard changes
-              </Button>
-              <Button type="submit" disabled={save.isPending || !dirty} className="min-w-32">
-                {save.isPending ? "Saving…" : "Save profile"}
-              </Button>
-            </div>
-          </div>
-        </form>
-        <p role="status" className="sr-only">
-          {announcement}
-        </p>
       </div>
 
       <AlertDialog open={guard.pending !== null} onOpenChange={(open) => !open && guard.stay()}>
@@ -313,7 +318,7 @@ export function ProfileSettings() {
   const query = useQuery(orpc.profile.get.queryOptions())
   if (query.data === undefined) {
     return query.isError ? (
-      <div className="max-w-4xl p-4 md:p-6">
+      <div className="p-4 md:p-6">
         <ErrorState
           title="The profile could not load"
           description={`${errorMessage(query.error)} Nothing was changed.`}
@@ -325,7 +330,7 @@ export function ProfileSettings() {
         />
       </div>
     ) : (
-      <div className="flex max-w-4xl flex-col gap-4 p-4 md:p-6" aria-busy="true">
+      <div className="flex flex-col gap-4 p-4 md:p-6" aria-busy="true">
         <Skeleton className="h-3 w-full max-w-md" />
         <Skeleton className="h-9 w-full max-w-120" />
         <Skeleton className="h-9 w-full max-w-120" />
