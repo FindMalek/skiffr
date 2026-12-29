@@ -16,9 +16,10 @@ import {
   SidebarStateScope,
   useSidebar,
 } from "@skiffr/ui/components/sidebar"
-import { useQuery } from "@tanstack/react-query"
+import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useCallback, useSyncExternalStore } from "react"
 import { ADMIN_NAV, isNavActive, type NavItem, PRIMARY_NAV, SETTINGS_NAV } from "@/components/shell/nav"
 import { useSidebarPin } from "@/components/shell/shell-provider"
 import { useMounted } from "@/lib/use-mounted"
@@ -26,10 +27,25 @@ import { useMounted } from "@/lib/use-mounted"
 // Mounted in the browser only: on the server this query would exist before the page's prefetched copy, which is then ignored.
 function QueuedCount() {
   const { data } = useQuery({ ...orpc.jobs.counts.queryOptions(), staleTime: 30_000, refetchOnWindowFocus: true })
-  if (!data?.status.queued) return null
+  return <CountBadge count={data?.status.queued} />
+}
+
+/** The queue page streams in with its own counts. A query made here first would hide them from its hydration, so there the badge only reads the cache. */
+function CachedQueuedCount() {
+  const client = useQueryClient()
+  const count = useSyncExternalStore(
+    useCallback((notify) => client.getQueryCache().subscribe(notifyManager.batchCalls(notify)), [client]),
+    () => client.getQueryData(orpc.jobs.counts.queryKey())?.status.queued,
+    () => undefined,
+  )
+  return <CountBadge count={count} />
+}
+
+function CountBadge({ count }: { count: number | undefined }) {
+  if (!count) return null
   return (
     <SidebarMenuBadge>
-      {data.status.queued}
+      {count}
       <span className="sr-only"> queued</span>
     </SidebarMenuBadge>
   )
@@ -51,7 +67,7 @@ function NavMenu({ items, pathname }: { items: NavItem[]; pathname: string }) {
               <item.icon />
               <span>{item.label}</span>
             </SidebarMenuButton>
-            {mounted && item.href === "/queue" && <QueuedCount />}
+            {mounted && item.href === "/queue" && (pathname === "/queue" ? <CachedQueuedCount /> : <QueuedCount />)}
           </SidebarMenuItem>
         )
       })}

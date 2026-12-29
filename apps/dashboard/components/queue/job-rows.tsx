@@ -195,7 +195,11 @@ const JobRow = memo(function JobRow(props: RowProps) {
         <RelativeTime value={job.queuedAt} />
       </TableCell>
       <TableCell role="cell" className="max-xl:order-3 max-xl:p-0">
-        {job.status !== props.viewStatus && <StatusBadge status={job.status} />}
+        {job.status !== props.viewStatus && (
+          <span className={props.viewStatus === "all" ? undefined : "xl:sr-only"}>
+            <StatusBadge status={job.status} />
+          </span>
+        )}
       </TableCell>
       <TableCell
         role="cell"
@@ -252,10 +256,10 @@ export function JobList({ rows, selected, busy, onSelect, onAction, caption, vie
             <TableHead role="columnheader" scope="col" className="w-24">
               Queued
             </TableHead>
-            <TableHead role="columnheader" scope="col" className={viewStatus === "all" ? "w-28" : "w-4"}>
+            <TableHead role="columnheader" scope="col" className={viewStatus === "all" ? "w-32" : "w-4"}>
               <span className={viewStatus === "all" ? undefined : "sr-only"}>Status</span>
             </TableHead>
-            <TableHead role="columnheader" scope="col" className="w-52 text-right">
+            <TableHead role="columnheader" scope="col" className="w-52 text-right pointer-coarse:w-64">
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>

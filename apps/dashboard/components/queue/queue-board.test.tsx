@@ -400,5 +400,24 @@ test("the add form opens by itself on an empty queue and stays open after the fi
   await mount([])
   expect(addToggle()?.getAttribute("aria-expanded")).toBe("true")
   await act(async () => void client.setQueryData(orpc.jobs.counts.queryKey(), counts([job(1)])))
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))))
   expect(addToggle()?.getAttribute("aria-expanded")).toBe("true")
+})
+
+test("cancelling Remove from the row menu puts focus back on that row's menu button", async () => {
+  await mount([job(1), job(2)])
+  const more = button("More actions: Role 2")
+  await act(async () => more.click())
+  const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) =>
+    el.textContent?.includes("Remove"),
+  )
+  await act(async () => remove?.click())
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))))
+  const cancel = [...document.querySelectorAll<HTMLElement>('[role="alertdialog"] button')].find(
+    (el) => el.textContent === "Cancel",
+  )
+  expect(cancel).toBeDefined()
+  await act(async () => cancel?.click())
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))))
+  expect(document.activeElement).toBe(more)
 })

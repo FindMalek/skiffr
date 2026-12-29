@@ -153,7 +153,7 @@ export function QueueBoard() {
     setSelected(new Set())
   }, [filters.q])
 
-  // The command palette links to /queue?add=1: the form is hidden on small screens until it is opened.
+  // The command palette and Today link to /queue?add=1.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the flag appears.
   useEffect(() => {
     if (!addRequested) return
