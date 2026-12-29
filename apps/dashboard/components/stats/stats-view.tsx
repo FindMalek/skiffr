@@ -157,7 +157,7 @@ export function StatsView({ stats }: { stats: StatsOverview }) {
           description={
             acceptRate === null
               ? `Shown once skiffr has filled ${STATS_MIN_SAMPLE} fields.`
-              : `You kept ${autofill.accepted} of the ${formatCount(autofill.fields, "field")} skiffr filled, across ${formatCount(autofill.forms, "form")}.`
+              : `You kept ${autofill.accepted} of the ${formatCount(autofill.fields, "field")} skiffr filled.`
           }
         >
           {autofill.fields === 0 ? (
@@ -182,10 +182,11 @@ export function StatsView({ stats }: { stats: StatsOverview }) {
               />
               <TableView
                 caption="Filled fields by source and outcome"
-                head={["Filled from", "Fields", "Corrected", "Cleared"]}
+                head={["Filled from", "Fields", "Left as filled", "Corrected", "Cleared"]}
                 rows={autofill.bySource.map((row) => [
                   FILL_SOURCES[row.source] ?? row.source,
                   row.fields,
+                  row.accepted,
                   row.corrected,
                   row.cleared,
                 ])}

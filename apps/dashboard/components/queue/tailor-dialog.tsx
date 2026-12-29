@@ -19,6 +19,7 @@ import {
 import { Field, FieldDescription, FieldLabel } from "@skiffr/ui/components/field"
 import { Spinner } from "@skiffr/ui/components/spinner"
 import { Textarea } from "@skiffr/ui/components/textarea"
+import { cn } from "@skiffr/ui/lib/utils"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { DownloadIcon, ExternalLinkIcon, FileUserIcon, TriangleAlertIcon } from "lucide-react"
 import Link from "next/link"
@@ -92,7 +93,7 @@ function Lines({
 
 function ChangeItem({ change }: { change: CvChange }) {
   return (
-    <li className="flex flex-col gap-2 border p-3">
+    <li className="flex flex-col gap-2 rounded-lg border p-3">
       <h4 className="font-medium text-sm" dir="auto">
         {displayText(change.label, 80)}
       </h4>
@@ -165,7 +166,7 @@ function Meter({ label, ats }: { label: string; ats: CvAts }) {
 function Ats({ before, after }: { before: CvAts; after: CvAts }) {
   const missing = after.missing.slice(0, MISSING_SHOWN)
   return (
-    <section aria-labelledby="ats-title" className="flex flex-col gap-3 border p-3">
+    <section aria-labelledby="ats-title" className="flex flex-col gap-3 rounded-lg border p-3">
       <h3 id="ats-title" className="font-medium text-sm">
         Keyword match with the posting
       </h3>
@@ -249,7 +250,7 @@ function Blocked({ message }: { message: string }) {
       <AlertTitle>CV tailoring is not ready</AlertTitle>
       <AlertDescription>
         <p>{message}</p>
-        <Link href="/settings/cv" className={buttonVariants({ variant: "outline", size: "sm", className: "mt-2" })}>
+        <Link href="/settings/cv" className={cn(buttonVariants({ variant: "outline", size: "sm", className: "mt-2" }))}>
           Open the CV settings
         </Link>
       </AlertDescription>
@@ -337,7 +338,7 @@ function Body({ job, onClose }: { job: Job; onClose: () => void }) {
             {pdf.isPending ? "Preparing…" : "Download PDF"}
           </Button>
           {href && (
-            <a href={href} target="_blank" rel="noopener noreferrer" className={buttonVariants()}>
+            <a href={href} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants())}>
               <ExternalLinkIcon data-icon="inline-start" />
               Open in Reactive Resume
             </a>

@@ -340,7 +340,7 @@ h1 Title                                      [primary action]
 one line description, muted, max 70ch         [secondary actions]
 ```
 
-`border-b` below, `pb-6`. Actions wrap under the title below `md`, full-width primary action on `<sm`. Description is
+No line below it. Actions wrap under the title below `md`, full-width primary action on `<sm`. Description is
 optional and one sentence. The primary action is the only filled button in the header.
 
 ### 4.2 Page body

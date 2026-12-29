@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@skiffr/ui/components/table"
+import { cn } from "@skiffr/ui/lib/utils"
 import {
   BanIcon,
   CheckCheckIcon,
@@ -73,7 +74,7 @@ function RowActions({ job, busy, onAction }: { job: Job; busy: boolean; onAction
         url={job.url}
         label={`Open ${name}`}
         disabled={busy}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
       />
       {job.status !== "applied" && (
         <Button

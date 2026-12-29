@@ -137,7 +137,7 @@ const CONNECTION: Record<Connection["state"], { tone: StatusTone; label: string;
     tone: "success",
     label: "Connected",
     title: "A browser is connected",
-    help: "The extension checks in on its own while that browser is open.",
+    help: "The extension checks in while you use that browser.",
   },
   stale: {
     tone: "warning",
@@ -150,6 +150,12 @@ const CONNECTION: Record<Connection["state"], { tone: StatusTone; label: string;
     label: "Not confirmed",
     title: "A token was used, but not clearly by the extension",
     help: "Press Test connection in the extension options to confirm this browser.",
+  },
+  expired: {
+    tone: "warning",
+    label: "Token expired",
+    title: "Your extension token expired",
+    help: "Create a new token below and paste it in the extension options.",
   },
   never: {
     tone: "neutral",
@@ -169,7 +175,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
           <StatusBadge tone={tone}>{label}</StatusBadge>
         </CardTitle>
         <CardDescription className="flex flex-col gap-1">
-          {connection.state !== "never" && (
+          {"token" in connection && (
             <p>
               <span className="font-medium text-foreground">{connection.token.name}</span>
               {connection.token.clientVersion && `, extension ${connection.token.clientVersion}`}, last seen{" "}

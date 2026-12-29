@@ -4,7 +4,7 @@ const PRIVACY_FALLBACK = "https://github.com/FindMalek/skiffr/blob/main/apps/doc
 
 const POINTS = [
   { title: "You press submit", detail: "skiffr fills the form and stops. You check it and send it yourself." },
-  { title: "Nothing made up", detail: "A profile field you leave empty stays empty on the form." },
+  { title: "Empty stays empty", detail: "skiffr never guesses a profile field you left blank." },
   { title: "It learns from you", detail: "When you correct an answer, skiffr can use yours on the next form." },
 ]
 

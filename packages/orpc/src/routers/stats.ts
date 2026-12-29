@@ -1,7 +1,7 @@
 import { MATCH_BUCKETS, STATS_SOURCES_SHOWN, STATS_TOP } from "@skiffr/common/constants"
 import { statsOverviewInputSchema, statsOverviewSchema } from "@skiffr/common/schemas"
 import { application, fieldEvent, job } from "@skiffr/db"
-import { and, asc, desc, eq, gte, type SQL, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, ne, type SQL, sql } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 import { dayKey, fillDays, groupWeeks, matchBucket, rangeStart, TIME_BUCKETS } from "../lib/stats"
 import { protectedProcedure } from "../procedures"
@@ -42,7 +42,8 @@ export const statsRouter = {
       const userId = context.user.id
       const applied = and(eq(application.userId, userId), gte(application.appliedAt, from))
       const queued = and(eq(job.userId, userId), gte(job.queuedAt, from))
-      const filled = and(eq(fieldEvent.userId, userId), gte(fieldEvent.createdAt, from))
+      // an empty filled value is a field the person typed in themselves
+      const filled = and(eq(fieldEvent.userId, userId), gte(fieldEvent.createdAt, from), ne(fieldEvent.filledValue, ""))
       const grouped = (key: SQL, label: SQL<string>) =>
         context.db
           .select({ key: label, ...stageCounts })

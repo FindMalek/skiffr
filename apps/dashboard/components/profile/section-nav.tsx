@@ -15,12 +15,20 @@ const SECTIONS = [
 
 export type ProfileSectionId = (typeof SECTIONS)[number]["id"]
 
-/** The section that crosses a line a quarter down the window. */
+/** The section that crosses a line a quarter down the window. At the bottom it is the last one, which may never reach it. */
 function useCurrentSection(): ProfileSectionId {
   const [current, setCurrent] = useState<ProfileSectionId>("identity")
   useEffect(() => {
+    const last: ProfileSectionId = "never-filled"
+    const atBottom = () =>
+      window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+    const onScroll = () => {
+      if (atBottom()) setCurrent(last)
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
     const observer = new IntersectionObserver(
       (entries) => {
+        if (atBottom()) return
         const entry = entries.find((item) => item.isIntersecting)
         if (entry) setCurrent(entry.target.id as ProfileSectionId)
       },
@@ -30,7 +38,10 @@ function useCurrentSection(): ProfileSectionId {
       const element = document.getElementById(id)
       if (element) observer.observe(element)
     }
-    return () => observer.disconnect()
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      observer.disconnect()
+    }
   }, [])
   return current
 }

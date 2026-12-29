@@ -1,10 +1,9 @@
 import { ChevronRightIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
-/** A closed-by-default block for background reading ("What skiffr does with ..."), so it does not compete with the controls. */
-export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+export function Disclosure({ title, open = false, children }: { title: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="group rounded-xl border text-sm">
+    <details open={open} className="group rounded-xl border text-sm">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-4 font-medium hover:bg-muted md:px-6 [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon
           aria-hidden="true"

@@ -61,16 +61,16 @@ const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? url : undefined)
 
 function ConnectLink({ children }: { children: ReactNode }) {
   return (
-    <a href={CONNECT_URL} className={buttonVariants({ className: "self-start" })}>
+    <a href={CONNECT_URL} className={cn(buttonVariants({ className: "self-start" }))}>
       <MailIcon data-icon="inline-start" />
       {children}
     </a>
   )
 }
 
-function PrivacyNote() {
+function PrivacyNote({ open }: { open: boolean }) {
   return (
-    <Disclosure title="What skiffr does with your mail">
+    <Disclosure title="What skiffr does with your mail" open={open}>
       <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
         <li>
           <strong>Reads</strong> only unread inbox emails from the last 14 days that Gmail matches to the senders you
@@ -421,7 +421,7 @@ export function GmailSettings({ notice, docsUrl }: { notice: string | null; docs
       {status.connected && <Connection status={status} docsUrl={docsUrl} />}
       {status.connected && <Senders />}
       {status.connected && <Recent />}
-      <PrivacyNote />
+      <PrivacyNote open={!status.connected} />
     </div>
   )
 }

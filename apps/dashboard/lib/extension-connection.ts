@@ -9,7 +9,7 @@ export function tokenState(token: ApiToken, now: Date): TokenState {
 }
 
 export type Connection =
-  | { state: "never" }
+  | { state: "never" | "expired" }
   /** `unproven`: an active token was used, but by a client that never said it is the extension (a script, say). */
   | { state: "connected" | "stale" | "unproven"; token: ApiToken; at: Date }
 
@@ -25,5 +25,8 @@ export function connectionOf(tokens: readonly ApiToken[], now: Date): Connection
     const stale = now.getTime() - seen.at.getTime() > EXTENSION_STALE_HOURS * 60 * 60 * 1000
     return { state: stale ? "stale" : "connected", ...seen }
   }
-  return used[0] ? { state: "unproven", ...used[0] } : { state: "never" }
+  if (used[0]) return { state: "unproven", ...used[0] }
+  const live = tokens.some((token) => tokenState(token, now) === "Active")
+  const expired = tokens.some((token) => token.lastUsedAt && tokenState(token, now) === "Expired")
+  return { state: expired && !live ? "expired" : "never" }
 }

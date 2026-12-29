@@ -243,9 +243,9 @@ function Connection({ status }: { status: CvStatus }) {
   )
 }
 
-function SecurityNote() {
+function SecurityNote({ open }: { open: boolean }) {
   return (
-    <Disclosure title="What skiffr does with your resume">
+    <Disclosure title="What skiffr does with your resume" open={open}>
       <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
         <li>
           <strong>Reads</strong> your base resume and your profile, and sends the text to the AI together with the job
@@ -318,7 +318,7 @@ export function CvSettings({ docsUrl }: { docsUrl: string }) {
             <ConnectForm status={status} />
           </Section>
         ))}
-      <SecurityNote />
+      <SecurityNote open={!status.connected} />
     </div>
   )
 }

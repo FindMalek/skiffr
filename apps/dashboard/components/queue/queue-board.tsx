@@ -111,7 +111,7 @@ export function QueueBoard() {
   const [shown, setShown] = useState(QUEUE_PAGE)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [confirm, setConfirm] = useState<Confirm>(null)
-  const addOpen = useAddJobOpen()
+  const addRequested = useAddJobOpen()
   const [tailoring, setTailoring] = useState<Job | null>(null)
   const [message, setMessage] = useState({ text: "", n: 0 })
   const announce = useCallback((text: string) => setMessage((m) => ({ text, n: m.n + 1 })), [])
@@ -184,11 +184,6 @@ export function QueueBoard() {
     return el instanceof HTMLElement && el.isConnected ? el : (results.current ?? true)
   }
 
-  const toggleAdd = () => {
-    setAddJobOpen(!addOpen)
-    if (!addOpen) requestAnimationFrame(() => document.getElementById("job-url")?.focus())
-  }
-
   const confirmed = confirm
   const run = () => {
     if (!confirmed) return
@@ -203,6 +198,11 @@ export function QueueBoard() {
 
   const filtering = filters.status !== DEFAULT_FILTERS.status || filters.source !== "" || q !== ""
   const emptyAll = total === 0 && !filtering && !list.isFetching
+  const addOpen = addRequested || total === 0
+  const toggleAdd = () => {
+    if (total !== 0) setAddJobOpen(!addOpen)
+    if (total === 0 || !addOpen) requestAnimationFrame(() => document.getElementById("job-url")?.focus())
+  }
   const sources = counts.data?.sources ?? []
   const sourceOptions =
     filters.source && !sources.some((s) => s.source === filters.source)
