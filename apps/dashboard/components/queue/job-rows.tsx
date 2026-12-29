@@ -182,10 +182,15 @@ const JobRow = memo(function JobRow(props: RowProps) {
         scope="row"
         className="h-auto truncate p-2 font-medium max-xl:order-6 max-xl:max-w-48 max-xl:p-0 max-xl:font-normal max-xl:text-muted-foreground"
       >
-        <SafeText value={job.company} max={40} />
+        <SafeText value={job.company} max={40} hint />
       </TableHead>
       <TableCell role="cell" className="max-xl:order-2 max-xl:min-w-0 max-xl:flex-1 max-xl:p-0 max-xl:font-medium">
-        <SafeText value={job.title} max={90} className="block truncate max-xl:whitespace-normal max-xl:break-words" />
+        <SafeText
+          hint
+          value={job.title}
+          max={90}
+          className="block truncate max-xl:whitespace-normal max-xl:break-words"
+        />
         <JobHost url={job.url} className="block truncate text-muted-foreground text-xs" />
       </TableCell>
       <TableCell role="cell" className="max-xl:max-w-40 text-muted-foreground max-xl:order-7 max-xl:p-0">

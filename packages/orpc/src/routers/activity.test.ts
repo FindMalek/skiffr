@@ -110,16 +110,17 @@ async function seedEverything(owner: Owner) {
     },
   ])
   await db.insert(fieldEvent).values(
-    [1, 2, 3].map((i) => ({
+    [1, 2, 3, 4].map((i) => ({
       userId: owner.id,
       siteKey: "boards.greenhouse.io",
       fingerprint: `f${i}`,
       normalizedLabel: `label ${i}`,
       rawLabel: `Label ${i}`,
-      filledValue: SECRET,
+      // the 4th was left empty by skiffr and typed by hand
+      filledValue: i === 4 ? "" : SECRET,
       finalValue: SECRET,
       source: "profile" as const,
-      outcome: "accepted" as const,
+      outcome: i === 4 ? ("corrected" as const) : ("accepted" as const),
       createdAt: at(`2026-11-12T13:0${i}:00Z`),
     })),
   )

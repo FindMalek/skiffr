@@ -20,6 +20,7 @@ history.replaceState = (...args) => {
   emit()
 }
 mock.module("next/navigation", () => ({
+  usePathname: () => location.pathname,
   useSearchParams: () => {
     const search = useSyncExternalStore(
       (notify) => {

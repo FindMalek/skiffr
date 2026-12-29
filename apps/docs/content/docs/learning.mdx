@@ -35,7 +35,7 @@ Every filled field is compared with its final value when you move on.
 - **Corrected:** your final value becomes the answer for that label, and its correction count goes up.
 - **Cleared:** counted as a correction. An empty value is never learned, and three clears in a row stop automatic filling of that answer.
 
-Each event is stored with the application it belongs to, which gives corrections per field for every application. The sequence over your applications is the metric to watch. Repeated sends of the same batch change nothing, so a retry never double counts.
+Each event is stored with the application it belongs to, which gives corrections per field skiffr filled for every application. A field it left empty and you typed in is not counted. The sequence over your applications is the metric to watch. Repeated sends of the same batch change nothing, so a retry never double counts.
 
 ## What is never learned
 

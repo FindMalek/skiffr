@@ -776,7 +776,7 @@ export const learningRouter = {
     .route({
       method: "GET",
       path: "/learning/stats",
-      summary: "Corrections per application, oldest first: the learning metric",
+      summary: "Corrections per application, over the fields skiffr filled, oldest first: the learning metric",
       tags: ["learning"],
     })
     .input(statsInputSchema)
@@ -791,7 +791,13 @@ export const learningRouter = {
         })
         .from(application)
         .innerJoin(fieldEvent, eq(fieldEvent.applicationId, application.id))
-        .where(and(eq(application.userId, context.user.id), eq(fieldEvent.userId, context.user.id)))
+        .where(
+          and(
+            eq(application.userId, context.user.id),
+            eq(fieldEvent.userId, context.user.id),
+            ne(fieldEvent.filledValue, ""),
+          ),
+        )
         .groupBy(application.id, application.appliedAt)
         .orderBy(desc(application.appliedAt), desc(application.id))
         .limit(input.limit)

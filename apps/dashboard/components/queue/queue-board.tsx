@@ -25,6 +25,7 @@ import { useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
+import { focusWhenReady } from "@/components/shell/route-focus"
 import {
   DEFAULT_FILTERS,
   filtersQuery,
@@ -159,6 +160,7 @@ export function QueueBoard() {
     if (!addRequested) return
     setAddPinned(true)
     replaceUrl(filters)
+    focusWhenReady("#job-url")
   }, [addRequested])
 
   const rows = useMemo(() => (list.data ?? []).slice(0, shown), [list.data, shown])

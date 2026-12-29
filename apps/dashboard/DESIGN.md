@@ -413,8 +413,8 @@ One component, `StatusBadge`, one visual language everywhere (jobs, applications
 
 | tone | box | text | icon | examples |
 | --- | --- | --- | --- | --- |
-| neutral | `--border-strong` | foreground | outline icon | queued, learned, paused, not checked yet |
-| strong | `bg-foreground` | `text-background` | check | confirmed, applied |
+| neutral | `--border-strong` | foreground | outline icon | queued, learned, paused, not checked yet; applied and confirmed on a `secondary` fill |
+| strong | `bg-foreground` | `text-background` | check | none today, for a state that has to lead its page |
 | success | `--success` border | foreground | check-circle in `--success` | connected, active, watching, offer |
 | warning | `--warning` border | foreground | alert-triangle in `--warning` | needs attention, expiring, needs reconnect |
 | danger | `--destructive` border | foreground | x-circle in `--destructive` | rejected, failed, problem, revoked |
