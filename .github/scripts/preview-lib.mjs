@@ -98,7 +98,7 @@ export const envText = (vars) =>
 
 /** `preview` when the api accepts it, read from the source the images are built from. */
 export function seedMode(envSource) {
-  const list = /SEED:\s*z\.enum\(\[([^\]]*)\]/.exec(envSource ?? "")?.[1] ?? ""
+  const list = /SEED:\s*z\s*\.enum\(\[([^\]]*)\]/.exec(envSource ?? "")?.[1] ?? ""
   return list.includes('"preview"') ? "preview" : "none"
 }
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { execFile } from "node:child_process"
+import { execFile } from "node:child_process" import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, test } from "node:test"
 import { promisify } from "node:util"
 import { findStickyComment } from "./preview-api.mjs"
@@ -52,6 +52,7 @@ describe("pure helpers", () => {
   test("seed mode follows what the api env accepts", () => {
     assert.equal(seedMode('SEED: z.enum(["none"]).default("none"),'), "none")
     assert.equal(seedMode('SEED: z.enum(["none", "preview"]).default("none"),'), "preview")
+    assert.equal(seedMode(readFileSync(new URL("../../packages/env/src/api.ts", import.meta.url), "utf8")), "preview")
   })
 
   test("resource names round trip and never match production", () => {
