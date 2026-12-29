@@ -348,8 +348,8 @@ optional and one sentence. The primary action is the only filled button in the h
 Pages are a vertical stack: `Section` blocks separated by `gap-8`. A section is an `<h2>` (+ optional one-line
 description) and its content. **Do not wrap every section in a Card.** Cards are for self-contained objects (a
 connection, a token, a suggestion). Tables and lists sit directly on the page with a top and bottom border. Settings
-forms use the two-column pattern: left label and description (max 240px), right controls (max 480px); stacked below
-`lg`. Headings: pages use `Section` for `h2`; `CardTitle` renders a `div` by default (it holds big numbers) and takes
+pages are one column of sections beside the sub-nav. A long form (Profile) puts its fields in two columns, says who can
+see the values once per section, not under every field, and has an "On this page" nav. Headings: pages use `Section` for `h2`; `CardTitle` renders a `div` by default (it holds big numbers) and takes
 `as="h2" | "h3" | "h4"` when a card title is a real heading.
 
 ### 4.3 Lists and tables
@@ -415,8 +415,8 @@ One component, `StatusBadge`, one visual language everywhere (jobs, applications
 | tone | box | text | icon | examples |
 | --- | --- | --- | --- | --- |
 | neutral | `--border-strong` | foreground | outline icon | queued, learned, paused, not checked yet |
-| strong | `bg-foreground` | `text-background` | check | confirmed, applied, active, watching |
-| success | `--success` border | foreground | check-circle in `--success` | connected, offer |
+| strong | `bg-foreground` | `text-background` | check | confirmed, applied |
+| success | `--success` border | foreground | check-circle in `--success` | connected, active, watching, offer |
 | warning | `--warning` border | foreground | alert-triangle in `--warning` | needs attention, expiring, needs reconnect |
 | danger | `--destructive` border | foreground | x-circle in `--destructive` | rejected, failed, problem, revoked |
 
@@ -496,13 +496,16 @@ joined to `answers.list` by id).
 
 Anything that connects (extension, Gmail, Reactive Resume, each source) shows the same block: state badge
 (Connected / Needs attention / Not connected), last activity relative ("last filled 2h ago"), the next scheduled run
-when there is one, the one action to fix it, and the reason in plain words when it is broken. A compact version (dot +
+when there is one, the one action to fix it, and the reason in plain words when it is broken. The block claims only what
+the data proves: the extension is connected when a token was used by the extension in the last day
+(`lib/extension-connection.ts`). A compact version (dot +
 word) sits in the user menu and on Today.
 
 ### 4.11 Auth pages (sign in, sign up, reset password)
 
-Outside the shell, in `app/(auth)`. A `max-w-6xl` column with the `skiffr` wordmark and one line of what it does on top,
-a left aligned `max-w-sm` card, and a footer with Website and Privacy links. One `h1` per page ("Sign in", "Create your
+Outside the shell, in `app/(auth)`. Two panels from `lg`: on the sidebar tint the `skiffr` wordmark, one line of what it
+does, three plain facts and the Website and Privacy links; in the framed page a centred `max-w-sm` card. Below `lg` they
+stack and the three facts are left out. One `h1` per page ("Sign in", "Create your
 account"); the card has no other heading.
 
 - Fields: label above, `type`/`inputmode`/`autocomplete` set (`username` and `current-password` or `new-password`),
