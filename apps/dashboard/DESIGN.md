@@ -471,8 +471,8 @@ series 2 value. `--destructive` only for a series that literally means rejected 
 
 - Charts allowed: bar (counts per day/week), horizontal bar (ranking), stacked bar (status split), funnel as
   horizontal bars with conversion %, line (trend, at most 3 series). No pies, no donuts, no gradients, no 3D.
-- Every chart has: a title that states the finding ("You edit 38% of what skiffr fills, up 1 point"), an axis with
-  units, a "Show as table" disclosure, `role="img"` with a text alternative, a minimum-sample note when n is small
+- Every chart has: a short title with the finding as a figure and one line under it ("92%", "You kept 258 of the 280
+  fields skiffr filled"), an axis with units, a "Show as table" disclosure, `role="img"` with a text alternative, a minimum-sample note when n is small
   ("Based on 4 applications"), and an empty state in place (not a missing card).
 - Numbers: `tabular-nums`, locale formatted, deltas as `+3` / `-2` with a word, not coloured arrows.
 - Tooltips open on focus as well as hover; the table fallback is the keyboard path to every value.

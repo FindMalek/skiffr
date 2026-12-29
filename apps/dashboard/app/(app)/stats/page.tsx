@@ -20,12 +20,15 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         title="Stats"
         description="What you applied to, what came back, and how well autofill knows you."
         actions={
-          <nav aria-label="Time range" className="flex flex-wrap gap-2">
+          <nav aria-label="Time range" className="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1">
             {STATS_RANGES.map((range) => (
               <Button
                 key={range}
                 size="sm"
-                variant={range === days ? "default" : "outline"}
+                variant="ghost"
+                className={
+                  range === days ? "border-border-strong bg-background hover:bg-background" : "text-muted-foreground"
+                }
                 render={
                   <Link
                     href={{ pathname: "/stats", query: { days: range } }}
