@@ -7,4 +7,4 @@ pre-commit:
       run: pnpm exec biome check --files-ignore-unknown=true --no-errors-on-unmatched {staged_files}
     oxlint:
       glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
-      run: pnpm exec oxlint {staged_files}
+      run: pnpm exec oxlint --no-error-on-unmatched-pattern {staged_files}
