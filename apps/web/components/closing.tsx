@@ -23,6 +23,10 @@ export function Closing() {
         <Button variant="link" render={<a href={docsHref("install")} />} nativeButton={false}>
           Read the install guide
         </Button>
+        <p className="max-w-xl text-balance text-muted-foreground text-sm">
+          There is also a hosted instance to try it on. It is the maintainer&apos;s own server, so what you enter is
+          stored there. For your real search, run your own.
+        </p>
       </div>
     </section>
   )

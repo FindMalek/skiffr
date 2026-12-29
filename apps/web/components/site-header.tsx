@@ -2,9 +2,9 @@ import { docsHref, repoUrl, signInHref } from "@/lib/seo"
 import { SITE } from "@/lib/site"
 import { ThemeToggle } from "./theme-toggle"
 
-const CELL = "flex h-full items-center border-l px-5 transition-colors hover:bg-muted max-sm:px-3"
+const CELL = "flex h-full items-center border-l px-5 transition-colors hover:bg-muted max-sm:px-2"
 
-export function Mark() {
+function Mark() {
   return (
     <span
       aria-hidden
@@ -23,7 +23,7 @@ export function SiteHeader() {
         aria-label="Main"
         className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between border-x text-sm"
       >
-        <a href="/" className="flex h-full items-center gap-2.5 px-6 font-heading font-semibold text-base lg:px-12">
+        <a href="/" className="flex h-full items-center gap-2.5 px-4 font-heading font-semibold text-base lg:px-12">
           <Mark />
           {SITE.name}
         </a>
@@ -39,7 +39,7 @@ export function SiteHeader() {
               Sign in
             </a>
           )}
-          <span className="flex h-full items-center border-l px-3">
+          <span className="flex h-full items-center border-l px-1 sm:px-3">
             <ThemeToggle />
           </span>
         </span>

@@ -25,7 +25,6 @@ export function docsHref(slug = ""): string {
   return `${repoUrl()}/blob/main/apps/docs/content/docs/${slug || "index"}.mdx`
 }
 
-/** The dashboard's sign in, or null when a production deploy does not name one. */
 export function signInHref(): string | null {
   const url = process.env.DASHBOARD_URL
   if (url) return `${url.replace(/\/$/, "")}/sign-in`

@@ -1,4 +1,4 @@
-import { Row, RowIntro } from "./frame"
+import { RowIntro } from "./row-intro"
 
 const STEPS = [
   {
@@ -16,7 +16,7 @@ const STEPS = [
   },
   {
     when: "When you keep changing it",
-    question: "Why do you want to work here?",
+    question: "How did you hear about us?",
     value: "Stop filling it?",
     note: "The dashboard asks whether to keep an answer or leave the field to you.",
   },
@@ -24,10 +24,10 @@ const STEPS = [
 
 export function Learning() {
   return (
-    <Row aria-labelledby="learning">
+    <section className="border-b" aria-labelledby="learning">
       <RowIntro id="learning" title="Correct an answer once.">
-        Every edit you make after a fill becomes the answer for that question. You can read, change or delete all of
-        them in the dashboard.
+        When you change a short answer after a fill, skiffr uses your version for that question next time. Sensitive
+        fields are never saved. You can read, change or delete every answer in the dashboard.
       </RowIntro>
       <ol className="grid border-t md:grid-cols-3 md:divide-x max-md:divide-y">
         {STEPS.map((step) => (
@@ -49,6 +49,6 @@ export function Learning() {
           </li>
         ))}
       </ol>
-    </Row>
+    </section>
   )
 }

@@ -1,13 +1,18 @@
 import { docsHref } from "@/lib/seo"
-import { Row, RowIntro } from "./frame"
+import { RowIntro } from "./row-intro"
 
 const RULES = [
+  { what: "Name, city, country, work authorization, links", model: "Sees the value", stored: "Saved in the database" },
   {
-    what: "Name, city, country, work authorization, links, skills",
+    what: "Career fields such as headline, summary, skills, languages, notice period",
     model: "Sees the value",
-    stored: "In your database",
+    stored: "Saved in the database",
   },
-  { what: "Email, phone, salary", model: "Sees that the field exists, not the value", stored: "In your database" },
+  {
+    what: "Email, phone, expected pay",
+    model: "Sees that the field exists, not the value",
+    stored: "Saved in the database",
+  },
   {
     what: "Government ids, birth date, gender, ethnicity, health",
     model: "Gets no value from skiffr",
@@ -18,13 +23,14 @@ const RULES = [
 
 export function PrivacySection() {
   return (
-    <Row aria-labelledby="privacy">
+    <section className="border-b" aria-labelledby="privacy">
       <RowIntro id="privacy" title="You can check exactly what the model sees.">
-        skiffr runs on your server, with your database and your own Groq, OpenAI or Anthropic key. When it matches a
-        form to your profile, this is what leaves.
+        Run skiffr on your own server, with your own database and your own Groq, OpenAI or Anthropic key. This is what
+        the model gets when a form is matched to your profile.
       </RowIntro>
       <div className="overflow-x-auto border-t">
         <table className="w-full min-w-160 text-left text-sm">
+          <caption className="sr-only">What the model and skiffr do with each kind of field</caption>
           <thead className="text-muted-foreground">
             <tr className="border-b">
               <th className="px-6 py-3 font-normal lg:ps-12">On the form</th>
@@ -51,6 +57,6 @@ export function PrivacySection() {
           Read the full list
         </a>
       </p>
-    </Row>
+    </section>
   )
 }

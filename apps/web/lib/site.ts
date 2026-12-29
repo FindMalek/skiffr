@@ -1,4 +1,3 @@
-/** Everything the landing page says about the project, in one place. */
 export const SITE = {
   name: "skiffr",
   title: "skiffr | Job application autofill that learns",

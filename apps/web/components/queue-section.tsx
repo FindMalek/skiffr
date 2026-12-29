@@ -1,16 +1,16 @@
-import { Row, RowIntro } from "./frame"
+import { RowIntro } from "./row-intro"
 
 const JOBS = [
-  { company: "Thistle Games", role: "Software Engineer, Growth", from: "Added by you", age: "2 weeks ago" },
-  { company: "Inkwell Media", role: "Senior Frontend Engineer", from: "LinkedIn alert", age: "6 days ago" },
-  { company: "Quartz Ledger", role: "Tech Lead, Infrastructure", from: "Careers page", age: "Yesterday" },
-  { company: "Nimbus Forge", role: "Platform Engineer", from: "Careers page", age: "Today" },
+  { company: "Thistle Games", role: "Software Engineer, Growth", from: "Added by hand", age: "2 weeks ago" },
+  { company: "Inkwell Media", role: "Senior Frontend Engineer", from: "Gmail · LinkedIn", age: "6 days ago" },
+  { company: "Quartz Ledger", role: "Tech Lead, Infrastructure", from: "Watched · Quartz Ledger", age: "Yesterday" },
+  { company: "Nimbus Forge", role: "Platform Engineer", from: "Watched · Nimbus Forge", age: "Today" },
 ]
 
 const AROUND = [
   {
     title: "Jobs come to you",
-    text: "Paste a link, watch a careers page or feed, or connect Gmail to turn LinkedIn, Indeed and Glassdoor alerts into queued jobs.",
+    text: "Paste a link or watch a careers page or feed. With a Google client of your own, LinkedIn, Indeed and Glassdoor alerts in Gmail join the queue too.",
   },
   {
     title: "A CV for each posting",
@@ -24,7 +24,7 @@ const AROUND = [
 
 export function QueueSection() {
   return (
-    <Row aria-labelledby="queue">
+    <section className="border-b" aria-labelledby="queue">
       <RowIntro id="queue" title="One queue for the whole search.">
         The dashboard keeps the jobs you mean to apply to in order. Open the next one, fill it, submit it, move on.
       </RowIntro>
@@ -42,7 +42,9 @@ export function QueueSection() {
           <tbody>
             {JOBS.map((job) => (
               <tr key={job.company} className="border-b first:bg-muted last:border-0">
-                <td className="px-6 py-4 font-medium lg:ps-12">{job.company}</td>
+                <th scope="row" className="px-6 py-4 font-medium lg:ps-12">
+                  {job.company}
+                </th>
                 <td className="px-6 py-4">{job.role}</td>
                 <td className="px-6 py-4 text-muted-foreground">{job.from}</td>
                 <td className="px-6 py-4 text-right text-muted-foreground lg:pe-12">{job.age}</td>
@@ -59,6 +61,6 @@ export function QueueSection() {
           </div>
         ))}
       </div>
-    </Row>
+    </section>
   )
 }

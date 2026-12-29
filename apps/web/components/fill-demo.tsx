@@ -18,7 +18,6 @@ const FIELDS: DemoField[] = [
 const TOAST =
   "absolute right-5 bottom-5 w-72 rounded-lg border bg-popover p-4 text-popover-foreground text-sm shadow-lg"
 
-/** A drawing of the extension on an application form, with the toast's own words. Decorative: the caption says it in text. */
 export function FillDemo() {
   const [run, setRun] = useState(0)
   return (
@@ -29,7 +28,7 @@ export function FillDemo() {
           <button
             type="button"
             onClick={() => setRun((n) => n + 1)}
-            className="flex cursor-pointer items-center gap-1.5 hover:text-foreground"
+            className="flex cursor-pointer items-center gap-1.5 hover:text-foreground motion-reduce:hidden"
           >
             <RotateCcwIcon className="size-3.5" />
             Play again
