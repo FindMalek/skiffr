@@ -184,6 +184,10 @@ export default defineBackground(() => {
       await browser.tabs.create({ url, active: true, ...(windowId === undefined ? {} : { windowId }) })
     },
     offer: (tabId, message) => toTab(tabId, message, { frameId: 0 }),
+    nothingToSave: (tabId) => toTab(tabId, { type: "nothing-to-save" }, { frameId: 0 }),
+  })
+  browser.action.onClicked.addListener((tab) => {
+    if (tab.id !== undefined) void nextJobs.offerSave(tab.id)
   })
   browser.runtime.onMessage.addListener(handleContentMessage)
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {

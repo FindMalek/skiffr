@@ -1,6 +1,6 @@
 import { TOAST_CSS } from "./styles"
 
-export type ToastAction = "settings" | "retry" | "open-next" | "mark-applied" | "not-now" | "stop-next"
+export type ToastAction = "settings" | "retry" | "open-next" | "save-application" | "not-now" | "stop-next"
 /** What the toast says after the person said yes: working on it, or how it went. */
 export type ToastMessage = {
   text: string
@@ -23,7 +23,7 @@ type ToastHandlers = {
   onSettings?: () => void
   onRetry?: () => void
   onOpenNext?: () => void
-  onMarkApplied?: () => void
+  onSaveApplication?: () => void
   onStopNext?: () => void
 }
 
@@ -33,7 +33,7 @@ const ACTION_LABEL: Record<ToastAction, string> = {
   settings: "Open settings",
   retry: "Retry",
   "open-next": "Open next job",
-  "mark-applied": "Mark applied",
+  "save-application": "Save application",
   "not-now": "Not now",
   "stop-next": "Don't ask on this site",
 }
@@ -148,7 +148,7 @@ export function createToastView(doc: Document, handlers: ToastHandlers): ToastVi
       settings: () => handlers.onSettings?.(),
       retry: () => handlers.onRetry?.(),
       "open-next": () => handlers.onOpenNext?.(),
-      "mark-applied": () => handlers.onMarkApplied?.(),
+      "save-application": () => handlers.onSaveApplication?.(),
       "not-now": () => dismiss(),
       "stop-next": () => handlers.onStopNext?.(),
     }

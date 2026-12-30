@@ -48,29 +48,34 @@ test("next job messages are strict", () => {
   const id = "0b5c7a62-3f0e-4c0e-9a39-0d2e8a3f2f11"
   const brief = { title: "Engineer", company: "Acme" }
   expect(
-    applicationSubmittedMessageSchema.safeParse({ type: "application-submitted", siteKey: "a.example" }).success,
+    applicationSubmittedMessageSchema.safeParse({ type: "application-submitted", siteKey: "a.example", fillId: id })
+      .success,
   ).toBe(true)
   expect(
-    applicationSubmittedMessageSchema.safeParse({ type: "application-submitted", siteKey: "a.example", url: "x" })
-      .success,
+    applicationSubmittedMessageSchema.safeParse({
+      type: "application-submitted",
+      siteKey: "a.example",
+      fillId: id,
+      url: "x",
+    }).success,
   ).toBe(false)
-  expect(isNextOfferMessage({ type: "next-offer", offerId: id, scope: "a.example", matched: null, next: brief })).toBe(
+  expect(isNextOfferMessage({ type: "next-offer", offerId: id, scope: "a.example", current: null, next: brief })).toBe(
     true,
   )
   expect(
     isNextOfferMessage({
       type: "next-offer",
       offerId: id,
-      matched: null,
+      current: null,
       next: { ...brief, url: "https://x.example" },
     }),
   ).toBe(false)
-  expect(isNextOfferMessage({ type: "next-offer", offerId: "nope", matched: null, next: brief })).toBe(false)
+  expect(isNextOfferMessage({ type: "next-offer", offerId: "nope", current: null, next: brief })).toBe(false)
   expect(nextDecisionMessageSchema.safeParse({ type: "next-decision", offerId: id, action: "open" }).success).toBe(true)
   expect(nextDecisionMessageSchema.safeParse({ type: "next-decision", offerId: id, action: "open-url" }).success).toBe(
     false,
   )
   expect(
-    nextDecisionMessageSchema.safeParse({ type: "next-decision", offerId: id, action: "mark", jobId: id }).success,
+    nextDecisionMessageSchema.safeParse({ type: "next-decision", offerId: id, action: "save", jobId: id }).success,
   ).toBe(false)
 })

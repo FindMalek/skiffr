@@ -574,3 +574,104 @@ test("a correction too long to save does not hide the shorter one after it", asy
   const [site] = await call(appRouter.learning.siteProfiles, {}, { context: me.context })
   expect(site?.fields.map((field) => field.timesCorrected)).toEqual([1])
 })
+
+const POSTING = { title: "Backend Engineer", company: "Acme", url: "https://careers.acme.dev/apply" }
+const saveFill = (me: Awaited<ReturnType<typeof person>>, fillId: string, posting: Partial<typeof POSTING> = {}) =>
+  call(appRouter.applications.saveFill, { fillId, ...POSTING, ...posting }, { context: me.context })
+const jobsOf = (me: Awaited<ReturnType<typeof person>>) => db.select().from(job).where(eq(job.userId, me.id))
+const city = { fieldId: "a", label: "City", final: "Paris" }
+
+test("saving a fill makes the job and the application, with the answers of all its steps", async () => {
+  const me = await person()
+  await batch(me, `${FILL}1`, [city])
+  await batch(me, `${FILL}2`, [{ fieldId: "b", label: "Phone", final: "123" }])
+  const saved = await saveFill(me, `${FILL}2`)
+  expect(saved.answers).toBe(2)
+  expect(await jobsOf(me)).toMatchObject([{ ...POSTING, status: "applied" }])
+  expect((await me.forms()).total).toBe(0)
+  expect(await saveFill(me, `${FILL}2`)).toEqual(saved)
+  expect(await saveFill(me, `${FILL}1`)).toEqual(saved)
+})
+
+test("a queued job is used and keeps its own title", async () => {
+  const me = await person()
+  const url = "https://job-boards.greenhouse.io/acme/jobs/123"
+  const queued = await call(
+    appRouter.jobs.create,
+    { url, title: "Staff Engineer", company: "Acme Inc", source: "manual" },
+    { context: me.context },
+  )
+  await batch(me, `${FILL}1`, [city])
+  await saveFill(me, `${FILL}1`, { url: `${url}?gh_src=abc` })
+  expect(await jobsOf(me)).toMatchObject([{ id: queued.id, title: "Staff Engineer", status: "applied" }])
+})
+
+test("answers that arrive after the save join it, and saving again without any makes no second application", async () => {
+  const me = await person()
+  const saved = await saveFill(me, `${FILL}1`)
+  expect(saved.answers).toBe(0)
+  expect(await saveFill(me, `${FILL}1`, { title: "Read differently" })).toEqual(saved)
+  await batch(me, `${FILL}1`, [city])
+  expect(await answersOf(me, saved.id)).toEqual([["City", "Paris"]])
+  expect((await me.forms()).total).toBe(0)
+})
+
+test("one address with several jobs: the same title is the same job, another title is another one", async () => {
+  const me = await person()
+  const first = await saveFill(me, `${FILL}1`)
+  const again = await saveFill(me, `${FILL}2`, { title: "backend  engineer" })
+  const other = await saveFill(me, `${FILL}3`, { title: "Designer" })
+  const otherAgain = await saveFill(me, `${FILL}4`, { title: "Designer" })
+  expect(again.id).toBe(first.id)
+  expect(other.id).not.toBe(first.id)
+  expect(otherAgain.id).toBe(other.id)
+  const tracked = await saveFill(me, `${FILL}8`, { title: "Designer", url: `${POSTING.url}?utm_source=mail` })
+  expect(tracked.id).toBe(other.id)
+  const elsewhere = await saveFill(me, `${FILL}5`, { title: "Designer", company: "Globex" })
+  expect(elsewhere.id).not.toBe(other.id)
+  const unnamed = [
+    await saveFill(me, `${FILL}6`, { title: "Job application" }),
+    await saveFill(me, `${FILL}7`, { title: "Job application" }),
+  ]
+  expect(unnamed[0]?.id).not.toBe(unnamed[1]?.id ?? "")
+  expect((await jobsOf(me)).map((row) => [row.title, row.url]).sort()).toEqual([
+    ["Backend Engineer", POSTING.url],
+    ["Designer", POSTING.url],
+    ["Designer", POSTING.url],
+    ["Job application", POSTING.url],
+    ["Job application", POSTING.url],
+  ])
+})
+
+test("a fill id of someone else saves an application without their answers", async () => {
+  const [me, other] = [await person(), await person()]
+  await batch(other, `${FILL}1`, [city])
+  await saveFill(other, `${FILL}1`)
+  expect((await saveFill(me, `${FILL}1`)).answers).toBe(0)
+  expect((await eventsOf(other)).filter((row) => row.applicationId === null)).toEqual([])
+})
+
+test("a save while the answers are being recorded leaves none behind", async () => {
+  for (let round = 0; round < 10; round++) {
+    const me = await person()
+    const [saved] = await Promise.all([saveFill(me, `${FILL}1`), batch(me, `${FILL}1`, [city])])
+    expect((await eventsOf(me)).map((row) => row.applicationId)).toEqual([saved.id])
+  }
+})
+
+test("a queued job of a site without job ids is used when the role is the same", async () => {
+  const me = await person()
+  const queued = await call(appRouter.jobs.create, { ...POSTING, source: "manual" }, { context: me.context })
+  await saveFill(me, `${FILL}1`, { title: "backend engineer" })
+  expect(await jobsOf(me)).toMatchObject([{ id: queued.id, title: "Backend Engineer", status: "applied" }])
+})
+
+test("a queued job with the same address and another title stays queued", async () => {
+  const me = await person()
+  await call(appRouter.jobs.create, { ...POSTING, source: "manual" }, { context: me.context })
+  await saveFill(me, `${FILL}1`, { title: "Designer" })
+  expect((await jobsOf(me)).map((row) => [row.title, row.status]).sort()).toEqual([
+    ["Backend Engineer", "queued"],
+    ["Designer", "applied"],
+  ])
+})

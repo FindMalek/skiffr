@@ -42,3 +42,15 @@ For each field the extension takes the first answer it has: what you filled on t
 It never submits a form, never clicks submit, next or apply buttons, and never touches password or hidden inputs. You review the form and press the button.
 
 After a fill the extension records what you corrected, cleared or left as filled, when you submit, leave the page, switch to another tab or stop editing for 5 minutes (after 3 batches since the last fill only a submit or leaving the page sends more). Sensitive fields are never sent, and forms with more than 60 learnable fields only record the first 60. The details and limits are in [how skiffr learns](/docs/learning). What is sent where is in [privacy](/docs/privacy).
+
+### Save the application
+
+When you submit a form skiffr filled, a prompt asks "Applied to Backend Engineer at Acme?". **Save application** adds the job with its link and your answers to **Applications** in the dashboard, also when it was never in your queue. Nothing is saved without that click. If your queue has another job the prompt offers it too.
+
+If no prompt comes (some sites send the form in a way the extension cannot see), click the skiffr icon in the toolbar: it offers the same save for the page filled last in that tab. With several unsaved forms at one address it offers the one with the most fields. **Don't ask on this site** stops the prompt there, the icon keeps working.
+
+- the role and company are read from the page: its heading and title, and the name of the board. They can be wrong, and the prompt shows them before you save. A queued job keeps the role and company it has
+- when the page names no role the application is called "Job application"
+- a job is matched by the id of its board. On other sites it is matched by link and role, because some careers pages use one address for all their jobs
+- answers of that fill recorded after the save are added to the application. A later step of the form that is filled again is a new fill, so save after the last step
+- a page that is not on the public web cannot be saved, the api refuses its link

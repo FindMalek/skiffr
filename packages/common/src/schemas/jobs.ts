@@ -169,6 +169,8 @@ export const applicationSaveSchema = z.union([
   savedJobSchema.extend({ formId: z.uuid() }),
 ])
 
+export const fillSaveSchema = z.object({ fillId: z.uuid(), title: jobText, company: jobText, url: jobUrlSchema })
+
 /** The error of a save whose link is a job already: it names that job, so it can be picked instead. */
 export const jobClashSchema = z.object({
   data: z.object({ job: jobSchema.pick({ id: true, title: true, company: true }) }),
@@ -217,6 +219,7 @@ export type JobCounts = z.infer<typeof jobCountsSchema>
 export type Application = z.infer<typeof applicationSchema>
 export type ApplicationRow = z.infer<typeof applicationRowSchema>
 export type ApplicationSave = z.infer<typeof applicationSaveSchema>
+export type FillSave = z.infer<typeof fillSaveSchema>
 export type FilledField = z.infer<typeof filledFieldSchema>
 export type FilledForm = z.infer<typeof filledFormSchema>
 export type FilledForms = z.infer<typeof filledFormsSchema>

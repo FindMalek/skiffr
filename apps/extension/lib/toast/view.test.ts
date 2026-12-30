@@ -21,7 +21,7 @@ function setup() {
     onSettings: () => calls.push("settings"),
     onRetry: () => calls.push("retry"),
     onOpenNext: () => calls.push("open-next"),
-    onMarkApplied: () => calls.push("mark-applied"),
+    onSaveApplication: () => calls.push("save-application"),
     onStopNext: () => calls.push("stop-next"),
   })
   return { window, doc, view, calls }
@@ -152,7 +152,7 @@ test("the next job toast shows job text as text and routes its buttons", async (
   const closed: string[] = []
   view.showMessage({
     text: "Next in your queue: <img src=x onerror=alert(1)> at Acme.",
-    actions: ["open-next", "mark-applied", "not-now", "stop-next"],
+    actions: ["open-next", "save-application", "not-now", "stop-next"],
     onClose: () => closed.push("closed"),
   })
   await tick()
@@ -161,14 +161,14 @@ test("the next job toast shows job text as text and routes its buttons", async (
   expect(root?.querySelector("img")).toBeNull()
   expect([...(root?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
     "Open next job",
-    "Mark applied",
+    "Save application",
     "Not now",
     "Don't ask on this site",
   ])
   clickTrusted(window as unknown as Window, root, "open-next")
-  clickTrusted(window as unknown as Window, root, "mark-applied")
+  clickTrusted(window as unknown as Window, root, "save-application")
   clickTrusted(window as unknown as Window, root, "stop-next")
-  expect(calls).toEqual(["open-next", "mark-applied", "stop-next"])
+  expect(calls).toEqual(["open-next", "save-application", "stop-next"])
   expect(closed).toEqual([])
   clickTrusted(window as unknown as Window, root, "not-now")
   expect(closed).toEqual(["closed"])

@@ -9,6 +9,7 @@ import {
   applicationSchema,
   applicationUpdateSchema,
   filledFormsSchema,
+  fillSaveSchema,
   okSchema,
   pageInputSchema,
 } from "@skiffr/common/schemas"
@@ -17,7 +18,7 @@ import { and, desc, eq, getTableColumns, sql } from "drizzle-orm"
 import { z } from "zod"
 import { applicationAnswers, filledForms } from "../lib/filled-forms"
 import { mine, orNotFound } from "../lib/owned"
-import { lockApplications, saveApplication } from "../lib/save-application"
+import { lockApplications, saveApplication, saveFill } from "../lib/save-application"
 import { protectedProcedure } from "../procedures"
 
 /** Each funnel stage has its own timestamp, set the first time the application reaches it, in the order they are passed. */
@@ -85,6 +86,17 @@ export const applicationsRouter = {
     .input(applicationSaveSchema)
     .output(applicationSchema)
     .handler(({ context, input }) => saveApplication(context.db, context.user.id, context.now(), input)),
+
+  saveFill: protectedProcedure
+    .route({
+      method: "POST",
+      path: "/applications/save-fill",
+      summary: "Save what was just filled on a page as an application. Saving it again returns the same one",
+      tags: ["applications"],
+    })
+    .input(fillSaveSchema)
+    .output(z.object({ id: z.uuid(), answers: z.number() }))
+    .handler(({ context, input }) => saveFill(context.db, context.user.id, context.now(), input)),
 
   answers: protectedProcedure
     .route({

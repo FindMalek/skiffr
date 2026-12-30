@@ -12,6 +12,7 @@ import {
   type ApplicationSubmittedMessage,
   type DisableSiteMessage,
   type FillFramesMessage,
+  type FillNotedMessage,
   type FillReportMessage,
   type FormDetectedMessage,
   type FrameNavigatedMessage,
@@ -20,6 +21,7 @@ import {
   isFillReportMessage,
   isFormDetectedMessage,
   isNextOfferMessage,
+  isNothingToSaveMessage,
   isReportAgainMessage,
   type NextDecisionMessage,
   type NextOfferMessage,
@@ -29,7 +31,14 @@ import {
   type SiteDisabledMessage,
   type SiteDisabledResponse,
 } from "@/lib/messages"
-import { EXPIRED_MESSAGE, type NextOffer, type OfferNote, offerMessage } from "@/lib/toast/offer"
+import { readPosting } from "@/lib/posting"
+import {
+  EXPIRED_MESSAGE,
+  type NextOffer,
+  NOTHING_TO_SAVE_MESSAGE,
+  type OfferNote,
+  offerMessage,
+} from "@/lib/toast/offer"
 import { type FillTally, resultMessage } from "@/lib/toast/result"
 import { INITIAL_TOAST_STATE, reduceToast, type ToastEvent } from "@/lib/toast/state"
 import { createToastView } from "@/lib/toast/view"
@@ -63,6 +72,7 @@ type Outgoing =
   | DisableSiteMessage
   | FillReportMessage
   | OpenOptionsMessage
+  | FillNotedMessage
   | ApplicationSubmittedMessage
 
 function send(message: Outgoing): void {
@@ -83,9 +93,13 @@ export default defineContentScript({
     setMappingProvider(createWorkerProvider((message) => browser.runtime.sendMessage(message)))
     const learning = createLearningSession({
       send: (message) => browser.runtime.sendMessage(message),
-      onSubmitted: () => {
+      onFilled: (fill) => {
         const site = siteKey(location.href)
-        if (site) send({ type: "application-submitted", siteKey: site })
+        if (site) send({ type: "fill-noted", siteKey: site, ...fill, ...readPosting(document, location.href) })
+      },
+      onSubmitted: (fillId) => {
+        const site = siteKey(location.href)
+        if (site) send({ type: "application-submitted", siteKey: site, fillId })
       },
     })
     setFillObserver(learning.begin)
@@ -100,7 +114,7 @@ export default defineContentScript({
       onSettings: () => send({ type: "open-options" }),
       onRetry: () => fillFromTop(),
       onOpenNext: () => void decide("open"),
-      onMarkApplied: () => void decide("mark"),
+      onSaveApplication: () => void decide("save"),
       onStopNext: () => {
         void answerOffer("never")
         offer = null
@@ -108,19 +122,19 @@ export default defineContentScript({
       },
     })
 
-    // the next job offer of the worker: what is left to choose, and nothing the page could turn into an address
+    // the offer of the worker: what is left to choose, and nothing the page could turn into an address
     let offer: (NextOffer & { id: string; until: number }) | null = null
 
     /** "invalid": the worker has no such offer any more (it ran out, or the tab left the place it was made for). */
-    function answerOffer(action: NextDecisionMessage["action"]): Promise<"ok" | "invalid" | "failed"> {
+    function answerOffer(action: NextDecisionMessage["action"]): Promise<{ answers: number } | "invalid" | "failed"> {
       if (!offer) return Promise.resolve("failed")
       const message: NextDecisionMessage = { type: "next-decision", offerId: offer.id, action }
       return browser.runtime
         .sendMessage(message)
-        .then((reply: unknown): "ok" | "invalid" | "failed" => {
+        .then((reply: unknown): { answers: number } | "invalid" | "failed" => {
           const parsed = nextJobResponseSchema.safeParse(reply)
           if (!parsed.success) return "failed"
-          if (parsed.data.ok) return "ok"
+          if (parsed.data.ok) return { answers: parsed.data.answers ?? 0 }
           return parsed.data.code === "invalid" ? "invalid" : "failed"
         })
         .catch(() => "failed")
@@ -133,12 +147,12 @@ export default defineContentScript({
         return
       }
       // once the person chose something the rest stays until they answer it or the offer runs out: they may be in the opened tab
-      const dismissMs = note && (offer.matched || offer.next) ? offer.until - Date.now() : message.dismissMs
+      const dismissMs = note && (offer.current || offer.next) ? offer.until - Date.now() : message.dismissMs
       view.showMessage({ ...message, dismissMs, onClose: () => void answerOffer("dismiss") })
-      if (!offer.matched && !offer.next) offer = null
+      if (!offer.current && !offer.next) offer = null
     }
 
-    async function decide(action: "open" | "mark"): Promise<void> {
+    async function decide(action: "open" | "save"): Promise<void> {
       if (!offer) return
       const answer = await answerOffer(action)
       if (!offer) return
@@ -148,10 +162,9 @@ export default defineContentScript({
         view.showMessage(EXPIRED_MESSAGE)
         return
       }
-      const done = answer === "ok"
-      if (done) offer = action === "open" ? { ...offer, next: null } : { ...offer, matched: null }
-      if (action === "open") showOffer(done ? "opened" : "open-failed")
-      else showOffer(done ? "marked" : "mark-failed")
+      if (answer === "failed") return showOffer({ kind: action === "open" ? "open-failed" : "save-failed" })
+      offer = action === "open" ? { ...offer, next: null } : { ...offer, current: null }
+      showOffer(action === "open" ? { kind: "opened" } : { kind: "saved", answers: answer.answers })
     }
 
     function onNextOffer(message: NextOfferMessage): void {
@@ -159,7 +172,7 @@ export default defineContentScript({
       if (message.scope !== offerScope(location.href)) return
       offer = {
         id: message.offerId,
-        matched: message.matched,
+        current: message.current,
         next: message.next,
         until: Date.now() + NEXT_OFFER_MAX_MS,
       }
@@ -305,6 +318,8 @@ export default defineContentScript({
         if (!formHere) dispatch("navigated")
       } else if (isTop && isNextOfferMessage(message)) {
         onNextOffer(message)
+      } else if (isTop && isNothingToSaveMessage(message)) {
+        view.showMessage(NOTHING_TO_SAVE_MESSAGE)
       } else if (!isTop && isReportAgainMessage(message) && formHere) {
         send({ type: "form-detected" })
       }

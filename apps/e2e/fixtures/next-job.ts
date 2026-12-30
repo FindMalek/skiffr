@@ -6,7 +6,7 @@ import { QUEUE_HOST } from "./extension.ts"
 import type { ToastSnapshot } from "./toast.ts"
 
 export const JOBS_PATH = "/rpc/jobs/list"
-export const APPLICATIONS_PATH = "/rpc/applications/create"
+export const APPLICATIONS_PATH = "/rpc/applications/saveFill"
 
 const job = (n: number, url: string, title: string, company: string): MockJob => ({
   id: `00000000-0000-4000-8000-00000000000${n}`,
@@ -21,8 +21,8 @@ export function queueFor(origin: string): { current: MockJob; next: MockJob; lat
   const queued = `http://${QUEUE_HOST}:${new URL(origin).port}`
   return {
     queued,
-    current: job(1, `${origin}/ats/greenhouse.html`, "Backend Engineer", "Acme"),
-    next: job(2, `${queued}/ats/lever.html`, "Staff Engineer", "Globex"),
+    current: job(1, `${origin}/ats/greenhouse.html`, "Senior Engineer", "Acme"),
+    next: job(2, `${queued}/ats/lever.html`, "Platform Engineer", "Globex"),
     later: job(3, `${queued}/ats/ashby.html`, "Data Engineer", "Initech"),
   }
 }
