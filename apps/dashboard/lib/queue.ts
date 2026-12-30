@@ -173,6 +173,7 @@ const SOURCE_LABEL: Record<string, string> = {
   gmail: "Gmail alert",
   extension: "Extension",
   careers: "Careers page",
+  form: "Filled form",
 }
 
 const PROVIDER_LABEL: Record<string, string> = {

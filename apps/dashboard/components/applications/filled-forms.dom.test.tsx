@@ -7,6 +7,9 @@ import { installDom, rpc } from "../answers/test-dom"
 installDom("http://localhost:3002/applications")
 const { FilledForms } = await import("./filled-forms")
 
+const ID = "00000000-0000-4000-8000-000000000001"
+const JOB = "00000000-0000-4000-8000-000000000002"
+
 let root: Root | undefined
 let host: HTMLElement
 afterEach(async () => {
@@ -62,6 +65,8 @@ test("a filled form shows its employer, each answer and what became of it, as te
   const text = host.textContent ?? ""
   expect(host.querySelector("summary")?.textContent).toContain("acme")
   expect(host.querySelector("summary")?.textContent).toContain("2 answers")
+  expect([...host.querySelectorAll("dt")].map((el) => el.textContent)).toContain("<img src=x>")
+  expect([...host.querySelectorAll("dd")].some((el) => el.textContent?.startsWith("Rome"))).toBe(true)
   expect(text).toContain("Your profile, not changed")
   expect(text).toContain("AI, changed by you")
   expect(text).toContain("skiffr had filled: Paris")
@@ -105,7 +110,50 @@ test("when a form moved between pages, Show more asks again and finds it", async
   expect(host.querySelectorAll("details")).toHaveLength(21)
 })
 
+test("saving a form sends its role and company, or a job that is already there", async () => {
+  const form = {
+    id: ID,
+    siteKey: "jobs.lever.co/acme",
+    filledAt: "2026-12-29T10:00:00.000Z",
+    hidden: 0,
+    fields: [field({})],
+  }
+  await show({ total: 1, capped: false, forms: [form] })
+  rpc.handler = ({ path }) => {
+    if (path === "jobs/list") return [{ id: JOB, title: "Engineer", company: "acme" }]
+    if (path === "applications/save") return Promise.reject(new Error("down"))
+    return { total: 1, capped: false, forms: [form] }
+  }
+  const button = (name: string) => [...document.querySelectorAll("button")].find((el) => el.textContent === name)
+  const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 80))))
+  await act(async () => button("Save as application")?.click())
+  await settle()
+  expect((document.querySelector("#save-company") as HTMLInputElement).value).toBe("acme")
+  await act(async () => button("Engineer at acme")?.click())
+  await settle()
+  const sent = rpc.calls.filter((call) => call.path === "applications/save")
+  expect(sent.map((call) => call.input)).toEqual([{ formId: ID, jobId: JOB }])
+  const type = (selector: string, value: string) =>
+    act(async () => {
+      const input = document.querySelector(selector) as HTMLInputElement
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, value)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+  await type("#save-title", "Designer")
+  await act(async () => {
+    const event = new Event("submit", { bubbles: true, cancelable: true })
+    document.querySelector("#save-title")?.closest("form")?.dispatchEvent(event)
+  })
+  await settle()
+  expect(rpc.calls.filter((call) => call.path === "applications/save").at(-1)?.input).toEqual({
+    formId: ID,
+    title: "Designer",
+    company: "acme",
+  })
+  expect(document.querySelector("#save-company")).not.toBeNull()
+})
+
 test("no forms explains how one gets here", async () => {
   await show({ total: 0, capped: false, forms: [] })
-  expect(host.textContent).toContain("No forms yet")
+  expect(host.textContent).toContain("No forms to save")
 })

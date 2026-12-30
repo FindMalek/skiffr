@@ -119,6 +119,7 @@ export function setupItems(input: SetupInput): SetupItem[] {
 export function sourceLabel(source: string): string {
   if (source === "manual") return "Added by hand"
   if (source === "extension") return "Extension"
+  if (source === "form") return "Filled form"
   if (source.startsWith("gmail:")) return "Gmail alert"
   if (source.startsWith("watch:")) return `Careers page (${source.slice("watch:".length)})`
   return "Other source"

@@ -1,4 +1,4 @@
-import { ACTIVITY_WINDOW_DAYS, APPLICATION_STATUSES } from "@skiffr/common/constants"
+import { ACTIVITY_WINDOW_DAYS, APPLICATION_STATUSES, FORM_JOB_SOURCE } from "@skiffr/common/constants"
 import { ACTIVITY_KINDS, type ActivityEvent, type ActivityKind } from "@skiffr/common/schemas"
 import { displayText, linkHost } from "@skiffr/common/utils"
 import { answer, apiToken, application, type Db, fieldEvent, gmailAccount, job, jobSource } from "@skiffr/db"
@@ -118,7 +118,14 @@ function legs(db: Db, userId: string, since: Date, now: Date, cursor: Cursor | n
     db
       .select(row("jobs_queued", queuedAt, queuedKey, text(job.source), none, none, sql<number>`count(*)::int`))
       .from(job)
-      .where(and(eq(job.userId, userId), gte(job.queuedAt, since), before(job.queuedAt, HOUR_S * 1000)))
+      .where(
+        and(
+          eq(job.userId, userId),
+          ne(job.source, FORM_JOB_SOURCE),
+          gte(job.queuedAt, since),
+          before(job.queuedAt, HOUR_S * 1000),
+        ),
+      )
       .groupBy(queuedAt, job.source)
       .having(paged("jobs_queued", queuedAt, queuedKey))
       .orderBy(desc(queuedAt), desc(queuedKey))

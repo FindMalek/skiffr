@@ -53,8 +53,9 @@ The provider keeps what its own terms say. Leave the keys unset to send nothing:
 For every filled field the api keeps one event: the raw field label, the filled value and the final value, up to 2000 characters each, plus the site, the control type and an outcome (accepted, corrected, cleared). Answers you correct become learned answers, with an embedding of the question label only.
 
 - fields with sensitive labels or autocomplete tokens, and values that look like a card number (Luhn), an IBAN or a US social security number, are never stored or filled. The content script carries a short floor of word lists, the api the longer ones plus the model's verdict, see [sensitive fields](/docs/sensitive-fields). A question the model called sensitive is remembered as a hash of its text, never as text
-- events older than 90 days are deleted, but only inside the calls that record events or list suggestions, and 500 rows at a time. On a quiet account old events can stay until the next call
-- the Applications page in the dashboard shows these events back to you, grouped by form, never older than 90 days. An extension token cannot read that page. The sensitive rules are checked again before an event is shown, with one gap: a choice question the model called private only after it was recorded can still show, because its options are not stored
+- events of a form you saved as an application stay until you delete that application, and after that the 90 days below apply again. Saving deletes the private fields of the form and older records of a field that has a newer one. What skiffr had filled in a field you changed stays with your answer
+- other events older than 90 days are deleted, but only inside the calls that record events or list suggestions, and 500 rows at a time. On a quiet account old events can stay until the next call
+- the Applications page in the dashboard shows these events back to you, grouped by form. Forms that are not saved are never older than 90 days. An extension token cannot read that page. The sensitive rules are checked again before an event is shown, with one gap: a choice question the model called private only after it was recorded can still show, because its options are not stored
 - events, answers and tokens are removed with the user, see [Export and delete your data](#export-and-delete-your-data)
 
 ### Gmail

@@ -198,7 +198,7 @@ Mark as queued, Start filling), so Undo never exists only in a toast.
 ```
 Today            (home: what to do now, what changed, setup checklist)
 Queue            (triage and apply)
-Applications     (the forms skiffr filled and the answers it saved)
+Applications     (saved applications with stage and answers, then filled forms not saved yet)
 Answers          (what skiffr learned: review, fix, forget)
 Stats            (progress)
 -----

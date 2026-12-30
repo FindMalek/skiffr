@@ -49,7 +49,11 @@ export function isRememberable(field: Descriptor): boolean {
 }
 
 /** The hashes among these questions that the model has already called sensitive, under the current policy and not expired, with its category. */
-export async function flaggedKeys(db: Db, now: Date, questions: Question[]): Promise<Map<string, SensitiveCategory>> {
+export async function flaggedKeys(
+  db: Pick<Db, "select">,
+  now: Date,
+  questions: Question[],
+): Promise<Map<string, SensitiveCategory>> {
   const keys = [...new Set(questions.map(verdictKey).filter((key): key is string => key !== null))]
   if (keys.length === 0) return new Map()
   const rows = await db

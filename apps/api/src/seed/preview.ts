@@ -36,7 +36,7 @@ import {
 } from "./fixtures"
 import { DAY, HOUR, seedId } from "./ids"
 import { buildPipeline, FULL_PIPELINE, type PipelineSize, type SeedApplication, type SeedJob, WATCHED } from "./jobs"
-import { buildAnswers, buildFieldEvents, buildSiteProfiles } from "./learning"
+import { buildAnswers, buildFieldEvents, buildSiteProfiles, buildUnsavedForms } from "./learning"
 import { type LinkInput, readSeedLinks, type SeedLinks } from "./links"
 
 const SEED = 20261112
@@ -409,7 +409,8 @@ export async function seedPreview(db: Db, auth: Auth, options: PreviewSeedOption
     await insertPipeline(tx, DEMO_USER.id, demo.jobs, demo.applications)
     await insertPipeline(tx, SECOND_USER.id, second.jobs, second.applications)
     await insertPipeline(tx, ADMIN_USER.id, admin.jobs, admin.applications)
-    await insertAll(buildFieldEvents(DEMO_USER.id, demo.jobs, demo.applications, rand), (chunk) =>
+    const events = buildFieldEvents(DEMO_USER.id, demo.jobs, demo.applications, rand)
+    await insertAll([...events, ...buildUnsavedForms(DEMO_USER.id, events, now)], (chunk) =>
       tx.insert(fieldEvent).values(chunk),
     )
     await tx.insert(jobSource).values(jobSources(DEMO_USER.id, base, now, demo.jobs))

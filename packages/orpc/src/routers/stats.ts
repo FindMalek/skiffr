@@ -1,7 +1,7 @@
-import { MATCH_BUCKETS, STATS_SOURCES_SHOWN, STATS_TOP } from "@skiffr/common/constants"
+import { FORM_JOB_SOURCE, MATCH_BUCKETS, STATS_SOURCES_SHOWN, STATS_TOP } from "@skiffr/common/constants"
 import { statsOverviewInputSchema, statsOverviewSchema } from "@skiffr/common/schemas"
 import { application, fieldEvent, job } from "@skiffr/db"
-import { and, asc, desc, eq, gte, ne, type SQL, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, lte, ne, type SQL, sql } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 import { dayKey, fillDays, groupWeeks, matchBucket, rangeStart, TIME_BUCKETS } from "../lib/stats"
 import { protectedProcedure } from "../procedures"
@@ -41,7 +41,7 @@ export const statsRouter = {
       const from = rangeStart(now, input.days)
       const userId = context.user.id
       const applied = and(eq(application.userId, userId), gte(application.appliedAt, from))
-      const queued = and(eq(job.userId, userId), gte(job.queuedAt, from))
+      const queued = and(eq(job.userId, userId), ne(job.source, FORM_JOB_SOURCE), gte(job.queuedAt, from))
       // an empty filled value is a field the person typed in themselves
       const filled = and(eq(fieldEvent.userId, userId), gte(fieldEvent.createdAt, from), ne(fieldEvent.filledValue, ""))
       const grouped = (key: SQL, label: SQL<string>) =>
@@ -96,7 +96,8 @@ export const statsRouter = {
             })
             .from(application)
             .innerJoin(job, eq(job.id, application.jobId))
-            .where(applied),
+            // a job saved from a form, or found after it was applied to, never waited in the queue
+            .where(and(applied, ne(job.source, FORM_JOB_SOURCE), lte(job.queuedAt, application.appliedAt))),
           context.db
             .select({
               source: fieldEvent.source,
