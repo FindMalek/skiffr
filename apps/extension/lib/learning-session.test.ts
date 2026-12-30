@@ -588,6 +588,7 @@ describe("learning session", () => {
     submit()
     await Bun.sleep(5)
     expect(sent.filter((batch) => batch.batchId === failed)).toHaveLength(2)
+    expect(sent.at(-1)?.batchId).toBe(failed)
   })
 
   test("a field that was cleared, sent and filled again is not left as cleared", async () => {

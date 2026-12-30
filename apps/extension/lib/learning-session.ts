@@ -218,7 +218,6 @@ export function createLearningSession({
 
   async function sendBatch(active: Active): Promise<void> {
     clearTimeout(active.idle)
-    resend()
     let entries = fieldsOf(active)
     // after a failed try the gone fields travel with the rest: waiting for them again could cost the last step its submit
     if (!active.stuck && entries.some((entry) => entry.gone)) {
@@ -240,6 +239,8 @@ export function createLearningSession({
     for (const [id, value] of built.values) active.sent.set(id, value)
     forget(active, gone)
     active.stuck = false
+    // after the batch: the worker takes one at a time, and the page may be closing
+    resend()
   }
 
   function flush(active: Active): void {

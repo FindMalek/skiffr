@@ -498,6 +498,7 @@ export const learningRouter = {
                 .select({
                   fieldId: fieldEvent.fieldId,
                   applicationId: fieldEvent.applicationId,
+                  filledValue: fieldEvent.filledValue,
                   finalValue: fieldEvent.finalValue,
                   outcome: fieldEvent.outcome,
                 })
@@ -505,13 +506,17 @@ export const learningRouter = {
                 .where(and(eq(fieldEvent.userId, userId), eq(fieldEvent.fillId, input.fillId)))
             : []
           const asked = new Set(input.events.map((event) => event.fieldId))
-          const named = new Set<string>()
+          const named = new Map<string, (typeof events)[number]>()
           const fresh = events.flatMap((e) => {
             const { fieldId } = e.event
             const known = input.fillId && fieldId && !named.has(fieldId) ? fieldId : null
-            if (known) named.add(known)
+            if (known) named.set(known, e)
+            const first = known || !fieldId ? undefined : named.get(fieldId)
+            const repeated =
+              first?.fingerprint === e.fingerprint && first.filled === e.filled && first.final === e.final
             const old = earlier.find((row) => row.fieldId !== null && row.fieldId === known)
-            return old?.outcome === e.outcome && old.finalValue === e.final
+            return repeated ||
+              (old?.outcome === e.outcome && old.finalValue === e.final && old.filledValue === e.filled)
               ? []
               : [{ ...e, fieldId: known, prior: old?.outcome }]
           })
@@ -638,7 +643,7 @@ export const learningRouter = {
             formKeys,
             fresh,
             now,
-            earlier.some((row) => row.fieldId !== null && asked.has(row.fieldId)),
+            earlier.some((row) => row.outcome === "accepted" && row.fieldId !== null && asked.has(row.fieldId)),
           )
           const response = {
             ...result,

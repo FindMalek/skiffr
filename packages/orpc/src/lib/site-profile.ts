@@ -85,7 +85,7 @@ export function applyEvents(
   for (const e of events) {
     const old = fieldMap[e.fieldKey] ?? previous[e.fieldKey]
     const use = e.prior ? 0 : 1
-    const correction = e.prior && e.prior !== "accepted" ? 0 : 1
+    const correction = old && e.prior && e.prior !== "accepted" ? 0 : 1
     if (e.outcome === "cleared") {
       if (old) {
         fieldMap[e.fieldKey] = {
