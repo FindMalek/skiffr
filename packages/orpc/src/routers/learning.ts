@@ -42,7 +42,7 @@ import {
   recordBatch,
   siteProfile,
 } from "@skiffr/db"
-import { and, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm"
 import {
   embeddingText,
   embedMissing,
@@ -92,7 +92,7 @@ async function purgeOld(db: Db, userId: string, now: Date): Promise<void> {
         db
           .select({ id: fieldEvent.id })
           .from(fieldEvent)
-          .where(and(eq(fieldEvent.userId, userId), lt(fieldEvent.createdAt, cutoff)))
+          .where(and(eq(fieldEvent.userId, userId), isNull(fieldEvent.applicationId), lt(fieldEvent.createdAt, cutoff)))
           .limit(FIELD_EVENT_PURGE_BATCH),
       ),
     )

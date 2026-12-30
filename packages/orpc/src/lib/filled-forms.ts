@@ -7,16 +7,18 @@ import {
 } from "@skiffr/common/constants"
 import type { FilledField, FilledForms } from "@skiffr/common/schemas"
 import { type Db, fieldEvent } from "@skiffr/db"
-import { and, desc, eq, gte } from "drizzle-orm"
+import { and, desc, eq, gte, isNull, type SQL } from "drizzle-orm"
 import { flaggedKeys, verdictKey } from "./sensitive-verdicts"
 
 type Row = Awaited<ReturnType<typeof readRows>>[number]
-type Form = { id: string; siteKey: string; rows: Row[]; last: number }
+type Form = { id: string; siteKey: string; rows: Row[]; all: Row[]; last: number }
 
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
 
-const readRows = (db: Db, userId: string, since: Date) =>
+type Reader = Pick<Db, "select">
+
+const readRows = (db: Reader, userId: string, only: SQL | undefined) =>
   db
     .select({
       id: fieldEvent.id,
@@ -32,9 +34,9 @@ const readRows = (db: Db, userId: string, since: Date) =>
       createdAt: fieldEvent.createdAt,
     })
     .from(fieldEvent)
-    .where(and(eq(fieldEvent.userId, userId), gte(fieldEvent.createdAt, since)))
+    .where(and(eq(fieldEvent.userId, userId), only))
     .orderBy(desc(fieldEvent.createdAt), desc(fieldEvent.id))
-    .limit(FILL_EVENTS_MAX + 1)
+    .$dynamic()
 
 /**
  * Events carry no form id. One request writes all its events at the same instant. Later requests for the same form send
@@ -66,6 +68,7 @@ function addBatch(form: Form, batch: Row[], at: number): void {
     if (place === undefined) form.rows.push(row)
     else form.rows[place] = row
   }
+  form.all.push(...batch)
   form.last = at
 }
 
@@ -87,7 +90,7 @@ function groupForms(newestFirst: Row[]): Form[] {
     formsAt.set(place, here)
     let form = first.applicationId ? here[0] : here.find((candidate) => continues(candidate, batch, at))
     if (!form) {
-      form = { id: first.id, siteKey: first.siteKey, rows: [], last: at }
+      form = { id: first.id, siteKey: first.siteKey, rows: [], all: [], last: at }
       here.unshift(form)
     }
     addBatch(form, batch, at)
@@ -107,37 +110,79 @@ const toField = (row: Row): FilledField => ({
   outcome: row.outcome === "accepted" && isCut(row.finalValue) ? null : row.outcome,
 })
 
+const unsaved = (now: Date) =>
+  and(
+    isNull(fieldEvent.applicationId),
+    gte(fieldEvent.createdAt, new Date(now.getTime() - FIELD_EVENT_RETENTION_DAYS * DAY_MS)),
+  )
+
+async function visibleIn(db: Reader, now: Date, rows: Row[]): Promise<(row: Row) => boolean> {
+  const flagged = await flaggedKeys(
+    db,
+    now,
+    rows.map((row) => ({ label: row.label })),
+  )
+  return (row) =>
+    isLearnableQuestion({ label: row.label, type: row.type }) &&
+    !flagged.has(verdictKey({ label: row.label }) ?? "") &&
+    !isSensitiveValue(row.filledValue) &&
+    !isSensitiveValue(row.finalValue)
+}
+
+function answersOf(rows: Row[], visible: (row: Row) => boolean) {
+  const fields = rows.filter(visible)
+  return {
+    hidden: rows.length - fields.length,
+    fields: fields.map(toField).sort((a, b) => a.label.localeCompare(b.label, "en")),
+  }
+}
+
 export async function filledForms(
   db: Db,
   userId: string,
   now: Date,
   page: { limit: number; offset: number },
 ): Promise<FilledForms> {
-  const rows = await readRows(db, userId, new Date(now.getTime() - FIELD_EVENT_RETENTION_DAYS * DAY_MS))
+  const rows = await readRows(db, userId, unsaved(now)).limit(FILL_EVENTS_MAX + 1)
   const forms = groupForms(rows.slice(0, FILL_EVENTS_MAX))
   const shown = forms.slice(page.offset, page.offset + page.limit)
-  const flagged = await flaggedKeys(
+  const visible = await visibleIn(
     db,
     now,
-    shown.flatMap((form) => form.rows.map((row) => ({ label: row.label }))),
+    shown.flatMap((form) => form.rows),
   )
-  const visible = (row: Row) =>
-    isLearnableQuestion({ label: row.label, type: row.type }) &&
-    !flagged.has(verdictKey({ label: row.label }) ?? "") &&
-    !isSensitiveValue(row.filledValue) &&
-    !isSensitiveValue(row.finalValue)
   return {
     total: forms.length,
     capped: rows.length > FILL_EVENTS_MAX,
-    forms: shown.map((form) => {
-      const fields = form.rows.filter(visible)
-      return {
-        id: form.id,
-        siteKey: form.siteKey,
-        filledAt: new Date(form.last),
-        hidden: form.rows.length - fields.length,
-        fields: fields.map(toField).sort((a, b) => a.label.localeCompare(b.label, "en")),
-      }
-    }),
+    forms: shown.map((form) => ({
+      // an event that saving keeps, so saving twice still finds it
+      id: (form.rows.find(visible) ?? form).id,
+      siteKey: form.siteKey,
+      filledAt: new Date(form.last),
+      ...answersOf(form.rows, visible),
+    })),
   }
+}
+
+/**
+ * The unsaved form an event belongs to, or null when it is gone. Reads the whole site, not the capped list, so a form is
+ * never saved in half. `keep` is the newest value of every field that may be shown, `drop` the replaced and private ones.
+ */
+export async function findForm(db: Reader, userId: string, now: Date, event: { id: string; siteKey: string }) {
+  const rows = await readRows(db, userId, and(unsaved(now), eq(fieldEvent.siteKey, event.siteKey)))
+  const form = groupForms(rows).find((candidate) => candidate.all.some((row) => row.id === event.id))
+  if (!form) return null
+  const keep = new Set(form.rows.filter(await visibleIn(db, now, form.rows)).map((row) => row.id))
+  return {
+    siteKey: form.siteKey,
+    filledAt: new Date(form.last),
+    keep: [...keep],
+    drop: form.all.filter((row) => !keep.has(row.id)).map((row) => row.id),
+  }
+}
+
+export async function applicationAnswers(db: Db, userId: string, now: Date, applicationId: string) {
+  const rows = await readRows(db, userId, eq(fieldEvent.applicationId, applicationId))
+  const merged = groupForms(rows).flatMap((form) => form.rows)
+  return answersOf(merged, await visibleIn(db, now, merged))
 }

@@ -474,10 +474,10 @@ export function QueueBoard() {
               ) : confirm?.job ? (
                 <>
                   <SafeText value={confirm.job.title} max={80} /> at <SafeText value={confirm.job.company} max={40} />{" "}
-                  and its application, if any, are deleted for good.
+                  and its application, if any, are deleted for good, with any saved answers older than 90 days.
                 </>
               ) : (
-                "The jobs and their applications, if any, are deleted for good."
+                "The jobs and their applications, if any, are deleted for good, with any saved answers older than 90 days."
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

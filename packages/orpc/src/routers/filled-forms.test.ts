@@ -4,7 +4,7 @@ import { vector } from "@electric-sql/pglite-pgvector"
 import { call } from "@orpc/server"
 import { SENSITIVE_POLICY_VERSION } from "@skiffr/ai"
 import type { Session } from "@skiffr/auth"
-import { type Db, fieldEvent, sensitiveVerdict, user } from "@skiffr/db"
+import { application, type Db, fieldEvent, job, sensitiveVerdict, user } from "@skiffr/db"
 import * as schema from "@skiffr/db/schema"
 import { createTestDb, strictDateSerializers } from "@skiffr/db/test-db"
 import { eq, sql } from "drizzle-orm"
@@ -50,6 +50,8 @@ async function person() {
     headers: new Headers({ "x-csrf-token": "orpc" }),
   } as unknown as Context
   return {
+    id,
+    context,
     /** Records through the real endpoint, then moves that batch back in time: the database stamps it with its own clock. */
     async fill(minutesAgo: number, values: Record<string, string | [string, string]>, siteKey = SITE) {
       const before = new Set((await db.select({ id: fieldEvent.id }).from(fieldEvent)).map((row) => row.id))
@@ -188,4 +190,186 @@ test("another person's forms and an extension token get nothing", async () => {
   await other.fill(5, { City: "Paris" })
   expect(await me.forms()).toEqual({ forms: [], total: 0, capped: false })
   expect(TOKEN_PROCEDURES.has("applications.filledForms")).toBe(false)
+})
+
+type Person = Awaited<ReturnType<typeof person>>
+const save = (me: Person, input: object) => call(appRouter.applications.save, input as never, { context: me.context })
+const formOf = async (me: Person, index = 0) => (await me.forms()).forms[index]?.id as string
+const answersOf = async (me: Person, id: string) =>
+  (await call(appRouter.applications.answers, { id }, { context: me.context })).fields.map((f) => [
+    f.label,
+    f.finalValue,
+  ])
+const eventsOf = (me: Person) => db.select().from(fieldEvent).where(eq(fieldEvent.userId, me.id))
+const ROLE = { title: "Engineer", company: "Acme" }
+
+test("a saved form becomes an application on the day it was filled and keeps its merged answers", async () => {
+  const me = await person()
+  await me.fill(3000, { "First name": "Ada", City: "Paris", Phone: "123" })
+  await me.fill(2990, { City: ["Paris", "Lyon"] })
+  const formId = await formOf(me)
+  const saved = await save(me, { formId, ...ROLE })
+  expect(Math.round((Date.now() - saved.appliedAt.getTime()) / 60_000)).toBe(2990)
+  expect(await answersOf(me, saved.id)).toEqual([
+    ["City", "Lyon"],
+    ["First name", "Ada"],
+    ["Phone", "123"],
+  ])
+  expect(saved.ats).toBe("greenhouse")
+  expect(await eventsOf(me)).toHaveLength(3)
+  const learned = await call(appRouter.learning.stats, {}, { context: me.context })
+  expect(learned.applications[0]?.correctionsPerField).toBeCloseTo(1 / 3)
+  expect((await me.forms()).total).toBe(0)
+  const [row] = await call(appRouter.applications.list, {}, { context: me.context })
+  expect(row?.job).toEqual({ ...ROLE, url: `https://${SITE}`, source: "form" })
+})
+
+test("saving a form twice, also at the same time, gives one application", async () => {
+  const me = await person()
+  await me.fill(10, { City: "Paris" })
+  const formId = await formOf(me)
+  const both = await Promise.all([
+    save(me, { formId, ...ROLE }),
+    save(me, { formId, ...ROLE, url: "https://acme.dev/jobs/1" }),
+  ])
+  const again = await save(me, { formId, ...ROLE })
+  expect(new Set([...both, again].map((row) => row.id)).size).toBe(1)
+  expect(await db.select().from(job).where(eq(job.userId, me.id))).toHaveLength(1)
+})
+
+test("nobody can save another person's form or tie a form to another person's job", async () => {
+  const [me, other] = [await person(), await person()]
+  await me.fill(10, { City: "Paris" })
+  await other.fill(10, { City: "Rome" })
+  const theirs = await save(other, { formId: await formOf(other), ...ROLE })
+  const mine = await formOf(me)
+  await expect(save(other, { formId: mine, ...ROLE })).rejects.toMatchObject({ code: "NOT_FOUND" })
+  await expect(save(me, { formId: mine, jobId: theirs.jobId })).rejects.toMatchObject({ code: "NOT_FOUND" })
+  await expect(answersOf(me, theirs.id)).rejects.toMatchObject({ code: "NOT_FOUND" })
+  expect((await me.forms()).total).toBe(1)
+  for (const name of ["save", "answers", "list", "remove"])
+    expect(TOKEN_PROCEDURES.has(`applications.${name}`)).toBe(false)
+})
+
+test("a form is tied to a job that is already applied, and a link that is already a job asks first", async () => {
+  const me = await person()
+  const url = "https://acme.dev/jobs/7"
+  const known = await call(appRouter.jobs.create, { url, ...ROLE, source: "manual" }, { context: me.context })
+  const applied = await call(appRouter.applications.create, { jobId: known.id, ats: "other" }, { context: me.context })
+  await me.fill(10, { City: "Paris" })
+  const formId = await formOf(me)
+  await expect(save(me, { formId, title: "Designer", company: "Acme", url })).rejects.toMatchObject({
+    code: "CONFLICT",
+    data: { job: { id: known.id } },
+  })
+  expect((await me.forms()).total).toBe(1)
+  expect((await save(me, { formId, jobId: known.id })).id).toBe(applied.id)
+  expect(await answersOf(me, applied.id)).toEqual([["City", "Paris"]])
+  await call(appRouter.applications.remove, { id: applied.id }, { context: me.context })
+  const [back] = await db.select().from(job).where(eq(job.id, known.id))
+  expect(back?.status).toBe("queued")
+})
+
+test("a form past the list limit is saved whole, and saving again finds it when its first field was private", async () => {
+  const me = await person()
+  const at = new Date(Date.now() - 60 * 60_000)
+  for (const label of ["Gender", "City", "Phone", "Website"]) {
+    await me.insert({ rawLabel: label, fingerprint: label, siteKey: "a.dev", createdAt: at })
+  }
+  const filler = Array.from({ length: 4_999 }, (_, i) => ({
+    ...{ userId: me.id, siteKey: "b.dev", fingerprint: `f${i}`, normalizedLabel: "l", rawLabel: "City" },
+    ...{ filledValue: "x", finalValue: "x", source: "ai" as const, outcome: "accepted" as const, fieldType: "text" },
+  }))
+  for (let i = 0; i < filler.length; i += 1_000) await db.insert(fieldEvent).values(filler.slice(i, i + 1_000))
+  const { forms, capped } = await me.forms()
+  expect(capped).toBe(true)
+  const formId = forms.at(-1)?.id as string
+  const saved = await save(me, { formId, ...ROLE })
+  expect((await answersOf(me, saved.id)).map(([label]) => label)).toEqual(["City", "Phone", "Website"])
+  expect((await me.forms()).forms.map((form) => form.siteKey)).toEqual(["b.dev"])
+  const whole = await person()
+  for (const label of ["Gender", "City"]) await whole.insert({ rawLabel: label, fingerprint: label, createdAt: at })
+  const id = await formOf(whole)
+  expect((await save(whole, { formId: id, ...ROLE })).id).toBe((await save(whole, { formId: id, ...ROLE })).id)
+})
+
+test("removing a saved form deletes its job and gives the form back", async () => {
+  const me = await person()
+  await me.fill(10, { City: "Paris" })
+  const saved = await save(me, { formId: await formOf(me), ...ROLE })
+  await call(appRouter.applications.remove, { id: saved.id }, { context: me.context })
+  expect(await db.select().from(job).where(eq(job.userId, me.id))).toHaveLength(0)
+  expect((await me.forms()).total).toBe(1)
+})
+
+test("removing gives back one form, also when a field was changed long after the fill", async () => {
+  const me = await person()
+  await me.fill(200, { "First name": "Ada", City: "Paris", Phone: "123" })
+  await me.fill(100, { City: ["Paris", "Lyon"] })
+  const saved = await save(me, { formId: await formOf(me), ...ROLE })
+  await call(appRouter.applications.remove, { id: saved.id }, { context: me.context })
+  expect((await me.forms()).forms.map((form) => form.fields.map((field) => field.finalValue))).toEqual([
+    ["Lyon", "Ada", "123"],
+  ])
+})
+
+test("a question flagged as private after the save is no longer shown", async () => {
+  const me = await person()
+  await me.fill(10, { City: "Paris", "Holiday plans": "none" })
+  const saved = await save(me, { formId: await formOf(me), ...ROLE })
+  await db.insert(sensitiveVerdict).values({
+    key: verdictKey({ label: "Holiday plans" }) as string,
+    category: "other",
+    policyVersion: SENSITIVE_POLICY_VERSION,
+  })
+  expect(await answersOf(me, saved.id)).toEqual([["City", "Paris"]])
+})
+
+test("saved answers outlive the 90 days, private and unsaved ones do not", async () => {
+  const me = await person()
+  await me.fill(10, { City: "Paris" })
+  const [event] = await eventsOf(me)
+  await me.insert({ createdAt: event?.createdAt, rawLabel: "Gender", fingerprint: "g" })
+  const saved = await save(me, { formId: await formOf(me), ...ROLE })
+  expect((await eventsOf(me)).map((row) => row.rawLabel)).toEqual(["City"])
+  const old = new Date(Date.now() - 100 * 86_400_000)
+  await db.update(fieldEvent).set({ createdAt: old }).where(eq(fieldEvent.userId, me.id))
+  await me.insert({ createdAt: old, rawLabel: "Phone" })
+  await me.fill(0, { Website: "x.dev" }, "elsewhere.dev")
+  expect((await eventsOf(me)).map((row) => row.rawLabel).sort()).toEqual(["City", "Website"])
+  expect(await answersOf(me, saved.id)).toEqual([["City", "Paris"]])
+})
+
+test("a job saved from a form counts as applied but not as queued or as time to apply", async () => {
+  const me = await person()
+  await me.fill(10, { City: "Paris" })
+  await save(me, { formId: await formOf(me), ...ROLE })
+  await me.fill(5, { City: "Rome", Phone: "1" })
+  const late = await call(
+    appRouter.jobs.create,
+    { url: "https://acme.dev/jobs/9", ...ROLE, source: "manual" },
+    { context: me.context },
+  )
+  await save(me, { formId: await formOf(me), jobId: late.id })
+  const stats = await call(appRouter.stats.overview, { days: 30 }, { context: me.context })
+  expect(stats.stages.applied).toBe(2)
+  expect(stats.timeToApply.count).toBe(0)
+  expect(stats.bySource.map((row) => row.source)).toEqual(["manual"])
+  expect(stats.jobs.applied).toBe(1)
+  const { items } = await call(appRouter.activity.list, {}, { context: me.context })
+  expect(items.filter((e) => e.kind === "jobs_queued").map((e) => "source" in e && e.source)).toEqual(["manual"])
+})
+
+test("moving a stage back forgets the later ones, a rejection keeps what came before", async () => {
+  const me = await person()
+  await me.fill(10, { City: "Paris" })
+  const { id } = await save(me, { formId: await formOf(me), ...ROLE })
+  const move = (status: "applied" | "interview" | "rejected") =>
+    call(appRouter.applications.update, { id, status }, { context: me.context })
+  await move("interview")
+  const rejected = await move("rejected")
+  expect([rejected.interviewAt, rejected.rejectedAt].every(Boolean)).toBe(true)
+  const back = await move("applied")
+  expect([back.respondedAt, back.interviewAt, back.offerAt, back.rejectedAt]).toEqual([null, null, null, null])
+  expect(await db.select().from(application).where(eq(application.userId, me.id))).toHaveLength(1)
 })

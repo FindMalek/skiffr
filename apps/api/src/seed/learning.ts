@@ -16,6 +16,26 @@ type NewSiteProfile = typeof siteProfile.$inferInsert
 export const answerIdOf = (userId: string, label: string) =>
   seedId(userId, "answer", fingerprintOf({ label }).normalizedLabel)
 
+/** Forms that were filled and not saved yet: the newest applications' answers again, on sites of their own. */
+export function buildUnsavedForms(userId: string, events: readonly NewEvent[], now: Date): NewEvent[] {
+  const newest = [...new Set(events.map((event) => event.applicationId))].slice(-3)
+  return newest.flatMap((applicationId, form) =>
+    events
+      .filter((event) => event.applicationId === applicationId && event.outcome === "accepted")
+      .map((event, i) => ({
+        ...event,
+        id: seedId(userId, "event", 100_000 + form * 1_000 + i),
+        applicationId: null,
+        siteKey: [
+          "jobs.lever.co/skiffr-demo-larkfield",
+          "careers.skiffr-demo-oakwell.test",
+          "boards.greenhouse.io/embed",
+        ][form]!,
+        createdAt: new Date(now.getTime() - (form + 1) * 7 * 3_600_000),
+      })),
+  )
+}
+
 /** The answer bank: every status, every source, usage counters, a fingerprint per field and a fake but stable embedding. */
 export function buildAnswers(userId: string, specs: readonly AnswerSpec[], now: Date, rand: Rand): NewAnswer[] {
   return specs.map((spec) => {

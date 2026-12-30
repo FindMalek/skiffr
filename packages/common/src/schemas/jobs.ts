@@ -136,6 +136,10 @@ export const applicationUpdateSchema = z.object({
 
 export const applicationListSchema = pageSchema.extend({ status: applicationStatusSchema.optional() }).prefault({})
 
+export const applicationRowSchema = applicationSchema.extend({
+  job: jobSchema.pick({ title: true, company: true, url: true, source: true }),
+})
+
 export const filledFieldSchema = z.object({
   id: z.string(),
   label: z.string(),
@@ -154,6 +158,19 @@ export const filledFormSchema = z.object({
   /** Fields left out because the question or the value is private. */
   hidden: z.number(),
 })
+
+/** Either a job the person already has, or a new one. Without a link the job points at the site of the form. */
+export const applicationSaveSchema = z.union([
+  z.object({ formId: z.uuid(), jobId: z.uuid() }),
+  z.object({ formId: z.uuid(), title: jobText, company: jobText, url: jobUrlSchema.optional() }),
+])
+
+/** The error of a save whose link is a job already: it names that job, so it can be picked instead. */
+export const jobClashSchema = z.object({
+  data: z.object({ job: jobSchema.pick({ id: true, title: true, company: true }) }),
+})
+
+export const applicationAnswersSchema = filledFormSchema.pick({ fields: true, hidden: true })
 
 export const filledFormsSchema = z.object({ forms: z.array(filledFormSchema), total: z.number(), capped: z.boolean() })
 
@@ -194,6 +211,8 @@ export const jobSourceRunSchema = z.object({
 export type Job = z.infer<typeof jobSchema>
 export type JobCounts = z.infer<typeof jobCountsSchema>
 export type Application = z.infer<typeof applicationSchema>
+export type ApplicationRow = z.infer<typeof applicationRowSchema>
+export type ApplicationSave = z.infer<typeof applicationSaveSchema>
 export type FilledField = z.infer<typeof filledFieldSchema>
 export type FilledForm = z.infer<typeof filledFormSchema>
 export type FilledForms = z.infer<typeof filledFormsSchema>

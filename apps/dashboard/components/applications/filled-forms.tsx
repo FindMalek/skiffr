@@ -12,14 +12,17 @@ import { Spinner } from "@skiffr/ui/components/spinner"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { ChevronRightIcon } from "lucide-react"
 import Link from "next/link"
+import { useState } from "react"
 import { SafeText } from "@/components/answers/safe-text"
 import { Time } from "@/components/time"
 import { employerOf, FORMS_PAGE, outcomeText } from "@/lib/filled-forms"
+import { SaveFormDialog } from "./save-form-dialog"
 
 const VALUE_MAX = 2_000
 const clipped = (value: string) => (value.length >= LEARNING_AUTOFILL_VALUE_MAX ? `${value}…` : value)
 
 export function FilledForms() {
+  const [saving, setSaving] = useState<FilledForm | null>(null)
   const list = useInfiniteQuery({
     ...orpc.applications.filledForms.infiniteOptions({
       input: (offset: number) => ({ limit: FORMS_PAGE, offset }),
@@ -54,9 +57,9 @@ export function FilledForms() {
       failure || (
         <Empty className="border">
           <EmptyHeader>
-            <EmptyTitle>No forms yet</EmptyTitle>
+            <EmptyTitle>No forms to save</EmptyTitle>
             <EmptyDescription>
-              Fill an application form with the extension and send it. It shows up here with the answers skiffr saved.
+              A form you fill with the extension and send shows up here, with its answers, for 90 days.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -69,23 +72,23 @@ export function FilledForms() {
     )
   }
   return (
-    <section aria-label="Forms skiffr filled" className="flex flex-col gap-4">
-      <p className="max-w-prose text-muted-foreground text-sm">
-        skiffr cannot tell whether you sent a form, so these are not counted as applications. This history is kept for
-        90 days. Jobs you marked applied are in the{" "}
-        <Link href="/queue?status=applied" className="text-foreground underline underline-offset-4">
-          queue
-        </Link>
-        .
-      </p>
+    <section aria-label="Filled, not saved" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-heading font-semibold text-lg">Filled, not saved</h2>
+        <p className="max-w-prose text-muted-foreground text-sm">
+          skiffr cannot tell whether you sent a form. Save the ones you sent: they count as applications and keep their
+          answers. The others are kept for 90 days.
+        </p>
+      </div>
       <ul className="divide-y rounded-lg border">
         {forms.map((form) => (
           <li key={form.id}>
-            <Form form={form} />
+            <Form form={form} onSave={() => setSaving(form)} />
           </li>
         ))}
       </ul>
       {failure}
+      <SaveFormDialog form={saving} onClose={() => setSaving(null)} />
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 text-muted-foreground text-xs">
         <p role="status">
           Showing {forms.length} of {total} {total === 1 ? "form" : "forms"}.
@@ -116,7 +119,7 @@ export function FormsSkeleton() {
   )
 }
 
-function Form({ form }: { form: FilledForm }) {
+function Form({ form, onSave }: { form: FilledForm; onSave: () => void }) {
   const employer = employerOf(form.siteKey)
   const answers = form.fields.filter((field) => field.finalValue !== "").length
   return (
@@ -135,20 +138,31 @@ function Form({ form }: { form: FilledForm }) {
         </span>
       </summary>
       <div className="flex flex-col gap-4 border-t px-4 py-4 text-sm">
-        {form.fields.length > 0 && (
-          <dl className="grid gap-4">
-            {form.fields.map((field) => (
-              <Answer key={field.id} field={field} />
-            ))}
-          </dl>
-        )}
-        {form.hidden > 0 && (
-          <p className="text-muted-foreground">
-            {form.hidden} private {form.hidden === 1 ? "field is" : "fields are"} not shown.
-          </p>
-        )}
+        <Answers fields={form.fields} hidden={form.hidden} />
+        <Button className="self-start" onClick={onSave}>
+          Save as application
+        </Button>
       </div>
     </details>
+  )
+}
+
+export function Answers({ fields, hidden }: { fields: FilledField[]; hidden: number }) {
+  return (
+    <>
+      {fields.length > 0 && (
+        <dl className="grid gap-4">
+          {fields.map((field) => (
+            <Answer key={field.id} field={field} />
+          ))}
+        </dl>
+      )}
+      {hidden > 0 && (
+        <p className="text-muted-foreground">
+          {hidden} private {hidden === 1 ? "field is" : "fields are"} not shown.
+        </p>
+      )}
+    </>
   )
 }
 

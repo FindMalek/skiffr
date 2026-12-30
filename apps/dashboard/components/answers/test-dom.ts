@@ -49,5 +49,6 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const body = (await request.json().catch(() => ({}))) as { json?: unknown }
   const call = { path, input: body.json }
   rpc.calls.push(call)
-  return Response.json({ json: await rpc.handler(call) })
+  const answer = await rpc.handler(call)
+  return answer instanceof Response ? answer : Response.json({ json: answer })
 }) as typeof fetch

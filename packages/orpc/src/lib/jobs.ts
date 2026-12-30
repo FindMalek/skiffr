@@ -1,9 +1,38 @@
 import { ORPCError } from "@orpc/server"
+import { FORM_JOB_SOURCE } from "@skiffr/common/constants"
+import { jobUrlSchema } from "@skiffr/common/schemas"
 import { canonicalizeJob } from "@skiffr/common/utils"
 import { type Db, job } from "@skiffr/db"
 import { and, eq } from "drizzle-orm"
 
 export type QueuedJob = { url: string; title: string; company: string; source: string }
+
+/**
+ * The job behind a filled form that was sent without a known link: it points at the site of the form. The id of the form
+ * keeps two of them on one site apart, and can't meet the id of a real posting.
+ */
+export async function jobOfForm(
+  db: Pick<Db, "insert">,
+  userId: string,
+  form: { id: string; siteKey: string; filledAt: Date },
+  input: { title: string; company: string },
+) {
+  const url = jobUrlSchema.safeParse(`https://${form.siteKey}`)
+  if (!url.success) throw new ORPCError("BAD_REQUEST", { message: "Add the link of the job." })
+  const [created] = await db
+    .insert(job)
+    .values({
+      ...input,
+      userId,
+      url: url.data,
+      canonicalId: `${FORM_JOB_SOURCE}:${form.id}`,
+      source: FORM_JOB_SOURCE,
+      queuedAt: form.filledAt,
+    })
+    .returning()
+  if (!created) throw new ORPCError("CONFLICT", { message: "The form was saved already." })
+  return created
+}
 
 /**
  * Queues a posting for a user, or returns the one they already have. This is the only place a job's canonical id is
