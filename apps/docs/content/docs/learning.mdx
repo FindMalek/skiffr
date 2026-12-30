@@ -80,7 +80,8 @@ Limits today:
 
 - only after a skiffr fill, and fields that already had a value at fill time are not recorded
 - forms with more than 60 learnable fields only record the first 60
-- a batch is tried 3 times. If your api cannot be reached it goes out with the next one. Leaving the page is the last try, and it is made once
+- a batch is tried 3 times. If your api cannot be reached it goes out with the next one. Leaving the page sends a last one, tried again only while the browser keeps the page alive
+- a batch that took too long to answer but did arrive can be recorded twice
 - an edit made while a batch is still on its way is lost when you leave the page before it arrives
 - fields in cross-origin iframes are not recorded
 - some harmless labels are blocked because the filter fails closed, for example a label that is just `Code`

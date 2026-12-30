@@ -159,6 +159,18 @@ export function createLearningSession({
     if (current === active) current = null
   }
 
+  function forget(active: Active, gone: LiveField[]): void {
+    const ids = new Set(gone.map((entry) => entry.field.id))
+    active.fields = active.fields.filter((field) => !ids.has(field.id))
+    for (const id of ids) {
+      active.baseline.delete(id)
+      active.finals.delete(id)
+      active.mappings.delete(id)
+      active.sent.delete(id)
+      active.moved.delete(id)
+    }
+  }
+
   /** Fields whose control left the page (the next step of a form) go out as a batch of their own, then leave the session. */
   function retire(active: Active): Promise<void> {
     active.retiring ??= (async () => {
@@ -167,15 +179,7 @@ export function createLearningSession({
       if (!built) return
       active.stuck = !(await deliver(built.message))
       if (active.stuck) return
-      const ids = new Set(gone.map((entry) => entry.field.id))
-      active.fields = active.fields.filter((field) => !ids.has(field.id))
-      for (const id of ids) {
-        active.baseline.delete(id)
-        active.finals.delete(id)
-        active.mappings.delete(id)
-        active.sent.delete(id)
-        active.moved.delete(id)
-      }
+      forget(active, gone)
     })().finally(() => {
       active.retiring = undefined
     })
@@ -191,7 +195,9 @@ export function createLearningSession({
       entries = liveFields(active.roots, active.fields)
     }
     active.dirty = false
-    const built = build(active, entries)
+    // a batch has a cap: the step on the page goes in first
+    const gone = entries.filter((entry) => entry.gone)
+    const built = build(active, [...entries.filter((entry) => !entry.gone), ...gone])
     if (!built) return end(active)
     active.batches++
     if (!(await deliver(built.message))) {
@@ -199,6 +205,8 @@ export function createLearningSession({
       return
     }
     for (const [id, value] of built.values) active.sent.set(id, value)
+    forget(active, gone)
+    active.stuck = false
   }
 
   function flush(active: Active): void {

@@ -358,6 +358,30 @@ describe("learning session", () => {
     expect(byLabel(sent[3], "City")?.finalValue).toBe("Porto")
   })
 
+  test("a long first step that could not be sent takes no room from the last one, and is sent once", async () => {
+    const down = { ok: false, code: "unreachable" }
+    const inputs = (from: number, to: number) =>
+      Array.from(
+        { length: to - from },
+        (_, i) => `<label for="q${from + i}">Question ${from + i}</label><input id="q${from + i}">`,
+      )
+    const html = `<form id="app"><label for="first">First name</label><input id="first"><label for="city">City</label>
+      <input id="city"><div id="one">${inputs(0, 40).join("")}</div><div id="two">${inputs(40, 70).join("")}</div></form>`
+    const { sent, type, submit, refill, $ } = await setup((attempt) => (attempt <= 3 ? down : { ok: true }), { html })
+    $("#one").remove()
+    refill([])
+    await Bun.sleep(30)
+    type("#q69", "Last answer")
+    submit()
+    await Bun.sleep(5)
+    expect(byLabel(sent[3], "Question 69")?.finalValue).toBe("Last answer")
+    expect(byLabel(sent[3], "Question 0")).toBeDefined()
+    type("#q69", "Better answer")
+    submit()
+    expect(byLabel(sent[4], "Question 69")?.finalValue).toBe("Better answer")
+    expect(byLabel(sent[4], "Question 0")).toBeUndefined()
+  })
+
   test("tab switches while the api is down stop after a few batches too", async () => {
     const { sent, fire, document } = await setup(() => ({ ok: false, code: "unreachable" }), { retryDelaysMs: [] })
     Object.defineProperty(document, "visibilityState", { get: () => "hidden" })
