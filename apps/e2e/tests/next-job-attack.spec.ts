@@ -325,7 +325,7 @@ test("a toast whose offer ran out says so instead of keeping choices that fail",
     await chrome.storage.session.set(stored)
   })
 
-  await toast.click("mark-applied")
+  await toast.click("save-application")
   const shown = await toast.waitFor((s) => s.title === "This offer has expired.")
   expect(shown.buttons.map((b) => b.action)).toEqual(["close"])
   expect(mockApi.applications).toEqual([])

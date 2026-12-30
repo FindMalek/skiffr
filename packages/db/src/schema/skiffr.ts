@@ -128,6 +128,8 @@ export const application = pgTable(
     ats: text("ats").notNull(),
     resumeId: text("resume_id"),
     matchScore: integer("match_score"),
+    /** Fills saved with it, so answers that arrive after the save still find it. */
+    fillIds: uuid("fill_ids").array().notNull().default([]),
     status: applicationStatus("status").notNull().default("applied"),
     appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
     respondedAt: timestamp("responded_at", { withTimezone: true }),

@@ -2,38 +2,40 @@ import { NEXT_TOAST_MS } from "../fill-config"
 import type { JobBrief } from "../messages"
 import type { ToastAction, ToastMessage } from "./view"
 
-export type NextOffer = { matched: JobBrief | null; next: JobBrief | null }
+export type NextOffer = { current: JobBrief | null; next: JobBrief | null }
 export const EXPIRED_MESSAGE: ToastMessage = { text: "This offer has expired." }
-export type OfferNote = "open-failed" | "mark-failed" | "opened" | "marked"
+export const NOTHING_TO_SAVE_MESSAGE: ToastMessage = {
+  text: "Nothing new to save. Fill an application on this page first.",
+}
+export type OfferNote =
+  | { kind: "open-failed" }
+  | { kind: "save-failed" }
+  | { kind: "opened" }
+  | { kind: "saved"; answers: number }
 
 /** First strong isolate to pop directional isolate: a title in another script keeps its own order inside the sentence. The worker already turned any such character in a title into a visible code. */
 const isolate = (text: string): string => `\u2068${text}\u2069`
 const label = (job: JobBrief): string => `${isolate(job.title)} at ${isolate(job.company)}`
 
-/** What the next job toast says for the parts of the offer that are still open. `note` is how the last choice went. */
-export function offerMessage({ matched, next }: NextOffer, note?: OfferNote): ToastMessage | null {
-  if (!matched && !next) {
-    return note === "marked" || note === "opened"
-      ? { text: note === "marked" ? "Marked applied." : "Opened in a new tab." }
-      : null
-  }
-  const actions: ToastAction[] = []
-  if (next) actions.push("open-next")
-  if (matched) actions.push("mark-applied")
-  actions.push("not-now", "stop-next")
+function told(note: OfferNote): string {
+  if (note.kind === "open-failed") return "Could not open the next job."
+  if (note.kind === "save-failed") return "Could not save the application. Try again."
+  if (note.kind === "opened") return "Opened in a new tab."
+  if (note.answers === 0) return "Application saved. Its answers will be added when they arrive."
+  return `Application saved with ${note.answers} ${note.answers === 1 ? "answer" : "answers"}.`
+}
 
-  const lead =
-    note === "open-failed"
-      ? "Could not open the next job. "
-      : note === "mark-failed"
-        ? "Could not mark it applied. "
-        : note === "marked"
-          ? "Marked applied. "
-          : note === "opened"
-            ? "Opened in a new tab. "
-            : ""
-  const ask = matched ? `Submitted ${label(matched)}? ` : ""
-  // after a choice a missing next job may have just been opened, so it is not said to be absent
-  const queue = next ? `Next in your queue: ${label(next)}.` : note ? "" : "Your queue has nothing else."
-  return { text: `${lead}${ask}${queue}`.trim(), actions, size: "offer", dismissMs: NEXT_TOAST_MS }
+/** What the toast says for the parts of the offer that are still open. `note` is how the last choice went. */
+export function offerMessage({ current, next }: NextOffer, note?: OfferNote): ToastMessage | null {
+  if (!current && !next) return note ? { text: told(note) } : null
+  const actions: ToastAction[] = []
+  if (current) actions.push("save-application")
+  if (next) actions.push("open-next")
+  actions.push("not-now", "stop-next")
+  const text = [
+    note ? told(note) : "",
+    current ? `Applied to ${label(current)}?` : "",
+    next ? `Next in your queue: ${label(next)}.` : "",
+  ]
+  return { text: text.filter(Boolean).join(" "), actions, size: "offer", dismissMs: NEXT_TOAST_MS }
 }

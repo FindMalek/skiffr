@@ -9,6 +9,8 @@ import {
   draftAnswerOutputSchema,
   type FieldDescriptor,
   type FieldMapping,
+  type FillSave,
+  fillSaveSchema,
   lookupInputSchema,
   lookupOutputSchema,
   type ModelMapping,
@@ -19,7 +21,7 @@ import {
   recordOutputSchema,
   SENSITIVE_GUARD_VERSION,
 } from "@skiffr/common/schemas"
-import type { z } from "zod"
+import { z } from "zod"
 
 export const MOCK_TOKEN = "skp_e2e_fake_token_not_a_secret"
 
@@ -49,10 +51,7 @@ export interface MockJob {
   company: string
 }
 
-export interface RecordedApplication {
-  jobId: string
-  ats: string
-}
+export type RecordedApplication = FillSave
 
 export interface RecordedRequest {
   method: string
@@ -75,7 +74,7 @@ export interface MockApi {
   failQueue: (status: number) => void
   /** Make `jobs.list` answer this many milliseconds late, until reset. */
   delayQueue: (ms: number) => void
-  /** Applications `applications.create` accepted, in order. Each one takes its job out of the queue. */
+  /** Applications `applications.saveFill` accepted, in order. Each one takes its job out of the queue. */
   applications: RecordedApplication[]
   /** Replace the canned `ai.mapFields` answer. */
   onMapFields: (handler: MapFieldsHandler) => void
@@ -88,6 +87,8 @@ export interface MockApi {
   reset: () => void
   stop: () => Promise<void>
 }
+
+const APPLICATION_ID = "00000000-0000-4000-8000-0000000000aa"
 
 const PROFILE: ApplicantProfile = applicantProfileSchema.parse({
   id: "profile-e2e",
@@ -233,12 +234,13 @@ export async function startMockApi(): Promise<MockApi> {
       if (queueStatus !== null) throw new HttpError(queueStatus, "INTERNAL_SERVER_ERROR", "mock: queue down")
       return queue
     }
-    if (method === "POST" && path === "/rpc/applications/create") {
-      const input = body as RecordedApplication
-      if (!queue.some((job) => job.id === input.jobId)) throw new HttpError(404, "NOT_FOUND", "Job not found.")
-      applications.push({ jobId: input.jobId, ats: input.ats })
-      queue = queue.filter((job) => job.id !== input.jobId)
-      return { id: "application-e2e", jobId: input.jobId, ats: input.ats, status: "applied" }
+    if (method === "POST" && path === "/rpc/applications/saveFill") {
+      // the pages under test are served from this machine, which the real api refuses as a job link
+      const input = parseInput(fillSaveSchema.extend({ url: z.url() }), body)
+      applications.push(input)
+      queue = queue.filter((job) => job.url !== input.url || job.title !== input.title)
+      const events = records.filter((record) => record.fillId === input.fillId).flatMap((record) => record.events)
+      return { id: APPLICATION_ID, answers: new Set(events.map((event) => event.fieldId)).size }
     }
     throw new HttpError(404, "NOT_FOUND", `The mock api has no ${method} ${path}`)
   }

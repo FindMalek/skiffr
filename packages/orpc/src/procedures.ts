@@ -46,6 +46,7 @@ export const TOKEN_PROCEDURES: ReadonlySet<string> = new Set([
   "jobs.update",
   "applications.create",
   "applications.update",
+  "applications.saveFill",
   "ai.mapFields",
   "ai.draftAnswer",
   "learning.lookup",

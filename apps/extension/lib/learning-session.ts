@@ -32,7 +32,9 @@ export type LearningSessionDeps = {
    * recent. A page script can still call `requestSubmit()` right after any click of the person, so this is a hint to
    * ask, never a proof that they applied: everything it leads to waits for their own choice.
    */
-  onSubmitted?: () => void
+  onSubmitted?: (fillId: string) => void
+  /** A form was filled, or more of it: how many fields the fill has now. */
+  onFilled?: (fill: { fillId: string; fields: number }) => void
   /** Whether the person acted on the page a moment ago (transient user activation). */
   activated?: () => boolean
 }
@@ -104,6 +106,7 @@ export function createLearningSession({
   idleMs = LEARNING_IDLE_MS,
   retryDelaysMs = LEARNING_RETRY_DELAYS_MS,
   onSubmitted,
+  onFilled,
   activated = () => win.navigator.userActivation?.isActive === true,
 }: LearningSessionDeps): LearningSession {
   let current: Active | null = null
@@ -326,7 +329,7 @@ export function createLearningSession({
       const holds = entries.some((entry) => !entry.gone && (entry.field.el as HTMLInputElement).form === event.target)
       if (!(main ? event.target === main : holds)) return
       flush(active)
-      if (event.isTrusted && activated()) onSubmitted?.()
+      if (event.isTrusted && activated()) onSubmitted?.(active.fillId)
     }
     const onHide = () => {
       if (doc.visibilityState === "hidden") flushQuietly(active)
@@ -397,6 +400,7 @@ export function createLearningSession({
       active.url = url()
       current = active
       absorb(active, start)
+      onFilled?.({ fillId: active.fillId, fields: active.fields.length })
     },
     stop() {
       if (current) end(current)

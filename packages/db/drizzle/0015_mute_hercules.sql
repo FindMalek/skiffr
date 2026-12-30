@@ -1,0 +1,1 @@
+ALTER TABLE "application" ADD COLUMN "fill_ids" uuid[] DEFAULT '{}' NOT NULL;

@@ -80,6 +80,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
     "appliedAt",
     "ats",
     "createdAt",
+    "fillIds",
     "id",
     "interviewAt",
     "jobId",

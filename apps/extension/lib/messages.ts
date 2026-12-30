@@ -17,15 +17,30 @@ export const childFormsGoneMessageSchema = z.strictObject({ type: z.literal("chi
 export const reportAgainMessageSchema = z.strictObject({ type: z.literal("report-again") })
 export const probeFramesMessageSchema = z.strictObject({ type: z.literal("probe-frames") })
 export const fillFramesMessageSchema = z.strictObject({ type: z.literal("fill-frames") })
+/** The person clicked the toolbar icon to save, but nothing was filled in this tab. */
+export const nothingToSaveMessageSchema = z.strictObject({ type: z.literal("nothing-to-save") })
 export const siteDisabledMessageSchema = z.strictObject({ type: z.literal("site-disabled") })
 export const disableSiteMessageSchema = z.strictObject({ type: z.literal("disable-site") })
 export const testConnectionMessageSchema = z.strictObject({ type: z.literal("test-connection") })
 export const openOptionsMessageSchema = z.strictObject({ type: z.literal("open-options") })
 
+const postingText = z.string().max(300)
+
+/** A form was filled: what the page said the job is, kept by the worker until the person saves it. An empty title means it did not say. */
+export const fillNotedMessageSchema = z.strictObject({
+  type: z.literal("fill-noted"),
+  siteKey: siteKeySchema,
+  fillId: z.uuid(),
+  fields: z.number().int().min(0),
+  title: postingText,
+  company: postingText,
+})
+
 /** A submit the person did in a form skiffr filled. */
 export const applicationSubmittedMessageSchema = z.strictObject({
   type: z.literal("application-submitted"),
   siteKey: siteKeySchema,
+  fillId: z.uuid(),
 })
 
 /** What the toast may show of a job: text only, already shortened by the worker. */
@@ -37,13 +52,14 @@ export const nextOfferMessageSchema = z.strictObject({
   offerId: z.uuid(),
   /** Where the submit happened (`offerScope`): the top frame shows the offer only if it is still there. */
   scope: z.string().min(1).max(300),
-  matched: jobBriefSchema.nullable(),
+  /** The job just applied to, to save as an application. */
+  current: jobBriefSchema.nullable(),
   next: jobBriefSchema.nullable(),
 })
 
-export const NEXT_DECISIONS = ["open", "mark", "dismiss", "never"] as const
+export const NEXT_DECISIONS = ["open", "save", "dismiss", "never"] as const
 
-/** What the person chose in the next job toast. `open` and `mark` act only on the offer the worker made. */
+/** What the person chose in the next job toast. `open` and `save` act only on the offer the worker made. */
 export const nextDecisionMessageSchema = z.strictObject({
   type: z.literal("next-decision"),
   offerId: z.uuid(),
@@ -130,10 +146,15 @@ export const learningRecordResponseSchema = z.discriminatedUnion("ok", [
   z.strictObject({ ok: z.literal(false), code: errorCode }),
 ])
 
-export const nextJobResponseSchema = learningRecordResponseSchema
+export const nextJobResponseSchema = z.discriminatedUnion("ok", [
+  /** `answers`: how many answers a saved application has. */
+  z.strictObject({ ok: z.literal(true), answers: count.optional() }),
+  z.strictObject({ ok: z.literal(false), code: errorCode }),
+])
 
 export const siteDisabledResponseSchema = z.strictObject({ disabled: z.boolean() })
 
+export type FillNotedMessage = z.infer<typeof fillNotedMessageSchema>
 export type ApplicationSubmittedMessage = z.infer<typeof applicationSubmittedMessageSchema>
 export type JobBrief = z.infer<typeof jobBriefSchema>
 export type NextOfferMessage = z.infer<typeof nextOfferMessageSchema>
@@ -176,3 +197,4 @@ export const isTestConnectionMessage = guard(testConnectionMessageSchema)
 export const isOpenOptionsMessage = guard(openOptionsMessageSchema)
 export const isFillReportMessage = guard(fillReportMessageSchema)
 export const isNextOfferMessage = guard(nextOfferMessageSchema)
+export const isNothingToSaveMessage = guard(nothingToSaveMessageSchema)

@@ -54,7 +54,7 @@ import {
   usableValue,
 } from "../lib/learning"
 import { mine, orNotFound } from "../lib/owned"
-import { lockApplications } from "../lib/save-application"
+import { applicationOfFill, lockApplications } from "../lib/save-application"
 import { flaggedKeys, verdictKey } from "../lib/sensitive-verdicts"
 import {
   applyEvents,
@@ -520,7 +520,10 @@ export const learningRouter = {
               ? []
               : [{ ...e, fieldId: known, prior: old?.outcome }]
           })
-          const applicationId = input.applicationId ?? earlier.find((row) => row.applicationId)?.applicationId ?? null
+          const applicationId =
+            input.applicationId ??
+            earlier.find((row) => row.applicationId)?.applicationId ??
+            (input.fillId ? await applicationOfFill(tx, userId, input.fillId) : null)
 
           // New questions beyond the answer bank's cap are left out; their events, the updates to existing answers and the site profile still go in.
           const learnable = (e: (typeof fresh)[number]) =>

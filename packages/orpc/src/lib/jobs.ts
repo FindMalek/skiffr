@@ -8,16 +8,16 @@ import { and, eq } from "drizzle-orm"
 export type QueuedJob = { url: string; title: string; company: string; source: string }
 
 /**
- * The job behind a filled form that was sent without a known link: it points at the site of the form. The id of the form
+ * The job behind a filled form that was sent without a link of its own: it points at the site or page of the form. The id of the form
  * keeps two of them on one site apart, and can't meet the id of a real posting.
  */
 export async function jobOfForm(
   db: Pick<Db, "insert">,
   userId: string,
-  form: { id: string; siteKey: string; filledAt: Date },
+  form: { id: string; url: string; filledAt: Date },
   input: { title: string; company: string },
 ) {
-  const url = jobUrlSchema.safeParse(`https://${form.siteKey}`)
+  const url = jobUrlSchema.safeParse(form.url)
   if (!url.success) throw new ORPCError("BAD_REQUEST", { message: "Add the link of the job." })
   const [created] = await db
     .insert(job)

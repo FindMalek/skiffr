@@ -2,6 +2,7 @@ import { connect, FIELDS, FILLED, openApplication } from "../fixtures/applicatio
 import { expect, test } from "../fixtures/extension.ts"
 import {
   APPLICATIONS_PATH,
+  filled,
   filledAndSubmitted,
   JOBS_PATH,
   keepPageOnSubmit,
@@ -10,8 +11,8 @@ import {
   queueFor,
 } from "../fixtures/next-job.ts"
 
-const SUBMITTED = /^Submitted Backend Engineer at Acme\?/
-const NEXT = "Next in your queue: Staff Engineer at Globex."
+const SUBMITTED = /^Applied to Senior Engineer at Acme\?/
+const NEXT = "Next in your queue: Platform Engineer at Globex."
 
 test.beforeEach(({ mockApi, fixtureServer }) => {
   mockApi.reset()
@@ -37,7 +38,7 @@ test("a submit offers the next queued job and nothing happens until the person c
 
   expect(plain(shown.title)).toMatch(SUBMITTED)
   expect(plain(shown.title)).toContain(NEXT)
-  expect(shown.buttons.map((b) => b.action)).toEqual(["open-next", "mark-applied", "not-now", "stop-next"])
+  expect(shown.buttons.map((b) => b.action)).toEqual(["save-application", "open-next", "not-now", "stop-next"])
   expect(mockApi.requests.filter((r) => r.path === JOBS_PATH)).toHaveLength(1)
   expect(mockApi.applications).toEqual([])
   expect(context.pages()).toHaveLength(tabs)
@@ -61,11 +62,11 @@ test("open next opens the job in a new tab and leaves the queue and the submitte
   expect(page.url()).toBe(`${fixtureServer.origin}/ats/greenhouse.html`)
   expect(mockApi.applications).toEqual([])
 
-  const after = await toast.waitFor((s) => s.buttons.some((b) => b.action === "mark-applied") && !offered(s))
-  expect(plain(after.title)).toMatch(/^Opened in a new tab\. Submitted Backend Engineer at Acme\?/)
+  const after = await toast.waitFor((s) => s.buttons.some((b) => b.action === "save-application") && !offered(s))
+  expect(plain(after.title)).toMatch(/^Opened in a new tab\. Applied to Senior Engineer at Acme\?/)
 })
 
-test("mark applied is still there when the person comes back from the opened tab", async ({
+test("save application is still there when the person comes back from the opened tab", async ({
   context,
   serviceWorker,
   fixtureServer,
@@ -79,16 +80,18 @@ test("mark applied is still there when the person comes back from the opened tab
   await toast.waitFor(offered)
 
   await toast.click("open-next")
-  await toast.waitFor((s) => s.buttons.some((b) => b.action === "mark-applied") && !offered(s))
+  await toast.waitFor((s) => s.buttons.some((b) => b.action === "save-application") && !offered(s))
   // longer than the first toast waits: the person is busy in the opened tab, this one is not brought to the front
   await page.waitForTimeout(35_000)
   expect(mockApi.applications).toEqual([])
 
   await page.bringToFront()
-  const back = await toast.waitFor((s) => s.buttons.some((b) => b.action === "mark-applied"))
-  expect(plain(back.title)).toMatch(/^Opened in a new tab\. Submitted Backend Engineer at Acme\?/)
-  await toast.click("mark-applied")
-  await expect.poll(() => mockApi.applications).toEqual([{ jobId: current.id, ats: "other" }])
+  const back = await toast.waitFor((s) => s.buttons.some((b) => b.action === "save-application"))
+  expect(plain(back.title)).toMatch(/^Opened in a new tab\. Applied to Senior Engineer at Acme\?/)
+  await toast.click("save-application")
+  await expect
+    .poll(() => mockApi.applications)
+    .toMatchObject([{ title: current.title, company: current.company, url: current.url }])
 })
 
 test("a toast nobody answered goes away and its offer is gone", async ({
@@ -110,7 +113,7 @@ test("a toast nobody answered goes away and its offer is gone", async ({
   expect(mockApi.applications).toEqual([])
 })
 
-test("mark applied records the application only after the person confirms", async ({
+test("save application records the application only after the person confirms", async ({
   context,
   serviceWorker,
   fixtureServer,
@@ -123,13 +126,15 @@ test("mark applied records the application only after the person confirms", asyn
   await toast.waitFor(offered)
   expect(mockApi.requests.some((r) => r.path === APPLICATIONS_PATH)).toBe(false)
 
-  await toast.click("mark-applied")
-  await expect.poll(() => mockApi.applications).toEqual([{ jobId: current.id, ats: "other" }])
-  const after = await toast.waitFor((s) => s.title?.startsWith("Marked applied.") === true)
+  await toast.click("save-application")
+  await expect
+    .poll(() => mockApi.applications)
+    .toMatchObject([{ title: current.title, company: current.company, url: current.url }])
+  const after = await toast.waitFor((s) => s.title?.startsWith("Application saved with") === true)
   expect(after.buttons.map((b) => b.action)).toEqual(["open-next", "not-now", "stop-next"])
 })
 
-test("not now does nothing and the same page is not asked again", async ({
+test("not now saves nothing, and the next submit asks again", async ({
   context,
   serviceWorker,
   fixtureServer,
@@ -145,10 +150,7 @@ test("not now does nothing and the same page is not asked again", async ({
   await toast.click("not-now")
   await toast.waitFor((s) => s.buttons.length === 0)
   await page.locator(FIELDS.submit).click()
-  await page.waitForTimeout(500)
-
-  expect((await toast.snapshot()).buttons).toEqual([])
-  expect(mockApi.requests.filter((r) => r.path === JOBS_PATH)).toHaveLength(1)
+  await toast.waitFor(offered)
   expect(mockApi.applications).toEqual([])
   expect(context.pages()).toHaveLength(tabs)
 })
@@ -175,19 +177,52 @@ test("don't ask on this site stops the offers for later submits", async ({
   expect(mockApi.applications).toEqual([])
 })
 
-test("a page that is not in the queue is offered the next job only", async ({
+test("a job that was never queued is saved with its title, link and answers in one click", async ({
   context,
   serviceWorker,
   fixtureServer,
   mockApi,
 }) => {
-  const { next, later } = queueFor(fixtureServer.origin)
-  mockApi.setQueue([next, later])
   await connect(serviceWorker, mockApi)
-  const { toast } = await filledAndSubmitted(context, fixtureServer.origin)
-  const shown = await toast.waitFor(offered)
-  expect(plain(shown.title)).toBe(NEXT)
-  expect(shown.buttons.map((b) => b.action)).toEqual(["open-next", "not-now", "stop-next"])
+  const { page, toast } = await filledAndSubmitted(context, fixtureServer.origin)
+  const shown = await toast.waitFor((s) => plain(s.title).startsWith("Applied to"))
+  expect(plain(shown.title)).toBe("Applied to Senior Engineer at Acme?")
+  expect(shown.buttons.map((b) => b.action)).toEqual(["save-application", "not-now", "stop-next"])
+  await expect.poll(() => mockApi.records.length).toBe(1)
+  expect(mockApi.applications).toEqual([])
+
+  await toast.click("save-application")
+  const after = await toast.waitFor((s) => s.title?.startsWith("Application saved with") === true)
+  expect(after.title).toMatch(/^Application saved with \d+ answers\.$/)
+  expect(mockApi.applications).toEqual([
+    { fillId: mockApi.records[0]?.fillId, title: "Senior Engineer", company: "Acme", url: page.url() },
+  ])
+})
+
+test("the toolbar icon offers the save without a submit, and says so when nothing was filled", async ({
+  context,
+  serviceWorker,
+  fixtureServer,
+  mockApi,
+}) => {
+  await connect(serviceWorker, mockApi)
+  const click = () =>
+    serviceWorker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true })
+      const { action } = chrome as unknown as { action: { onClicked: { dispatch: (tab: unknown) => void } } }
+      action.onClicked.dispatch(tab)
+    })
+  const empty = await openApplication(context, fixtureServer.origin)
+  await click()
+  await empty.toast.waitFor((s) => s.title?.startsWith("Nothing new to save") === true)
+  await empty.page.close()
+
+  const { toast } = await filled(context, fixtureServer.origin)
+  await click()
+  await toast.waitFor((s) => plain(s.title) === "Applied to Senior Engineer at Acme?")
+  expect(mockApi.applications).toEqual([])
+  await toast.click("save-application")
+  await expect.poll(() => mockApi.applications.length).toBe(1)
 })
 
 test("a submit that leaves the page shows the offer on the page it led to", async ({
@@ -206,7 +241,7 @@ test("a submit that leaves the page shows the offer on the page it led to", asyn
   expect(mockApi.applications).toEqual([])
 })
 
-test("an api that is down shows nothing and breaks nothing", async ({
+test("a queue that cannot be read still offers the save", async ({
   context,
   serviceWorker,
   fixtureServer,
@@ -247,7 +282,7 @@ test("the offer is not shown on another site, and a late list does not follow th
   await first.page.goto(`${queued}/ats/ashby.html`)
   await first.page.waitForTimeout(1_000)
   const moved = await first.toast.snapshot()
-  expect(moved.buttons.some((b) => b.action === "open-next" || b.action === "mark-applied")).toBe(false)
+  expect(moved.buttons.some((b) => b.action === "open-next" || b.action === "save-application")).toBe(false)
   await first.page.close()
 
   mockApi.delayQueue(1_500)

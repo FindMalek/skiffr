@@ -5,6 +5,8 @@ export const ANSWER_VALUE_MAX = 5_000
 export const URL_MAX = 2_048
 export const SHORT_TEXT_MAX = 200
 export const JOB_STATUSES = ["queued", "applied", "skipped"] as const
+/** The role of an application whose page names none. Two of them are never the same job. */
+export const UNNAMED_JOB = "Job application"
 /** The source of a job that was saved from a filled form: it never waited in the queue. */
 export const FORM_JOB_SOURCE = "form"
 export const APPLICATION_STATUSES = ["applied", "responded", "interview", "offer", "rejected"] as const
