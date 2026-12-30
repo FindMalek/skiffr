@@ -8,6 +8,7 @@ import { Button } from "@skiffr/ui/components/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@skiffr/ui/components/empty"
 import { ErrorState } from "@skiffr/ui/components/error-state"
 import { Skeleton } from "@skiffr/ui/components/skeleton"
+import { Spinner } from "@skiffr/ui/components/spinner"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { ChevronRightIcon } from "lucide-react"
 import Link from "next/link"
@@ -38,40 +39,33 @@ export function FilledForms() {
           disabled={list.isFetching}
           onClick={() => (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch())}
         >
+          {list.isFetching && <Spinner data-icon="inline-start" />}
           Try again
         </Button>
       }
     />
   )
-  if (!list.data) {
-    return (
-      failure || (
-        <div className="flex flex-col gap-2" role="status" aria-label="Loading your forms">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
-      )
-    )
-  }
+  if (!list.data) return failure || <FormsSkeleton />
   const { total, capped } = list.data.pages.at(-1) ?? { total: 0, capped: false }
-  // a form filled between two pages moves the rest down by one, so the same form can be on both
+  // a form that changes between two pages moves the rest, so one can be on both and another on none: refetching finds it
   const forms = [...new Map(list.data.pages.flatMap((page) => page.forms).map((form) => [form.id, form])).values()]
   if (forms.length === 0) {
     return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyTitle>No forms yet</EmptyTitle>
-          <EmptyDescription>
-            Fill an application form with the extension and send it. It shows up here with the answers skiffr saved.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button render={<Link href="/settings/extension" />} nativeButton={false}>
-            Set up the extension
-          </Button>
-        </EmptyContent>
-      </Empty>
+      failure || (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>No forms yet</EmptyTitle>
+            <EmptyDescription>
+              Fill an application form with the extension and send it. It shows up here with the answers skiffr saved.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button render={<Link href="/settings/extension" />} nativeButton={false}>
+              Set up the extension
+            </Button>
+          </EmptyContent>
+        </Empty>
+      )
     )
   }
   return (
@@ -94,15 +88,31 @@ export function FilledForms() {
       {failure}
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 text-muted-foreground text-xs">
         <p role="status">
-          Showing {forms.length} of {total} {total === 1 ? "form" : "forms"}.{capped && " Older forms are not shown."}
+          Showing {forms.length} of {total} {total === 1 ? "form" : "forms"}.
+          {capped && " Older ones are not shown, and the oldest here may be incomplete."}
         </p>
-        {list.hasNextPage && !failure && (
-          <Button variant="outline" disabled={list.isFetching} onClick={() => list.fetchNextPage()}>
+        {forms.length < total && !failure && (
+          <Button
+            variant="outline"
+            disabled={list.isFetching}
+            onClick={() => (list.hasNextPage ? list.fetchNextPage() : list.refetch())}
+          >
+            {list.isFetching && <Spinner data-icon="inline-start" />}
             Show more
           </Button>
         )}
       </div>
     </section>
+  )
+}
+
+export function FormsSkeleton() {
+  return (
+    <div className="flex flex-col gap-2" role="status" aria-label="Loading your forms">
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-16 w-full" />
+    </div>
   )
 }
 

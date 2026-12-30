@@ -122,9 +122,10 @@ test("two fields with one question both stay when only one of them changes", asy
   for (const finalValue of ["Bob", "Carol"])
     await me.insert({ rawLabel: "Name", filledValue: "", finalValue, createdAt: at })
   await me.insert({ rawLabel: "Name", filledValue: "", finalValue: "Caroline" })
-  const values = (await me.forms()).forms.flatMap((form) => form.fields.map((field) => field.finalValue))
-  expect(values).toContain("Bob")
-  expect(values).toContain("Caroline")
+  const { forms } = await me.forms()
+  expect(forms.map((form) => form.fields.map((field) => field.finalValue).sort())).toEqual([
+    ["Bob", "Carol", "Caroline"],
+  ])
 })
 
 test("a change made in the first of two open forms goes to that form", async () => {

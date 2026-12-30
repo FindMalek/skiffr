@@ -81,6 +81,30 @@ test("a failed Show more keeps the forms already there", async () => {
   expect(host.querySelectorAll("details")).toHaveLength(1)
 })
 
+test("when a form moved between pages, Show more asks again and finds it", async () => {
+  const form = (id: string) => ({
+    id,
+    siteKey: `${id}.dev`,
+    filledAt: "2026-12-29T10:00:00.000Z",
+    hidden: 0,
+    fields: [],
+  })
+  const page = (ids: string[]) => ({ total: 21, capped: false, forms: ids.map(form) })
+  const ids = Array.from({ length: 20 }, (_, i) => `s${i}`)
+  await show(page(ids))
+  const more = async () => {
+    await act(async () => [...host.querySelectorAll("button")].find((el) => el.textContent === "Show more")?.click())
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 60))))
+  }
+  rpc.handler = () => page(["s19"])
+  await more()
+  expect(host.querySelectorAll("details")).toHaveLength(20)
+  let asked = 0
+  rpc.handler = () => page(asked++ === 0 ? ["moved", ...ids.slice(0, 19)] : ["s19"])
+  await more()
+  expect(host.querySelectorAll("details")).toHaveLength(21)
+})
+
 test("no forms explains how one gets here", async () => {
   await show({ total: 0, capped: false, forms: [] })
   expect(host.textContent).toContain("No forms yet")

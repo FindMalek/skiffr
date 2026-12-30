@@ -114,10 +114,7 @@ export async function filledForms(
   page: { limit: number; offset: number },
 ): Promise<FilledForms> {
   const rows = await readRows(db, userId, new Date(now.getTime() - FIELD_EVENT_RETENTION_DAYS * DAY_MS))
-  const capped = rows.length > FILL_EVENTS_MAX
   const forms = groupForms(rows.slice(0, FILL_EVENTS_MAX))
-  // the oldest form may have lost fields to the limit
-  if (capped) forms.pop()
   const shown = forms.slice(page.offset, page.offset + page.limit)
   const flagged = await flaggedKeys(
     db,
@@ -131,7 +128,7 @@ export async function filledForms(
     !isSensitiveValue(row.finalValue)
   return {
     total: forms.length,
-    capped,
+    capped: rows.length > FILL_EVENTS_MAX,
     forms: shown.map((form) => {
       const fields = form.rows.filter(visible)
       return {
