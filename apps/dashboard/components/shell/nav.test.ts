@@ -10,6 +10,7 @@ test("one item is current per route, and settings sub pages light only Settings"
   expect(current("/answers/anything")).toEqual(["Answers"])
   expect(current("/settings")).toEqual(["Settings"])
   expect(current("/settings/gmail")).toEqual(["Settings"])
+  expect(current("/applications")).toEqual(["Applications"])
   expect(current("/users")).toEqual(["Users"])
   expect(current("/settings/elsewhere")).toEqual([])
   expect(current("/queuefoo")).toEqual([])
@@ -17,8 +18,9 @@ test("one item is current per route, and settings sub pages light only Settings"
   expect(current("/queue/anything")).toEqual(["Queue"])
 })
 
-test("the More tab is current for settings and admin pages only", () => {
+test("the More tab is current for the pages it holds only", () => {
   expect(isMoreActive("/settings/cv")).toBe(true)
   expect(isMoreActive("/users")).toBe(true)
+  expect(isMoreActive("/applications")).toBe(true)
   expect(isMoreActive("/queue")).toBe(false)
 })

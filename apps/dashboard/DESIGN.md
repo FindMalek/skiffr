@@ -198,6 +198,7 @@ Mark as queued, Start filling), so Undo never exists only in a toast.
 ```
 Today            (home: what to do now, what changed, setup checklist)
 Queue            (triage and apply)
+Applications     (the forms skiffr filled and the answers it saved)
 Answers          (what skiffr learned: review, fix, forget)
 Stats            (progress)
 -----
@@ -242,7 +243,7 @@ holds. A non admin gets the not found page (`FORBIDDEN` becomes `notFound()`), n
   when the page is nested (Settings / Extension), so it also shows below `md`, where the top bar has no room for it.
 - Frame: from `md` the page (top bar and `main`) is one `bg-background` panel, `rounded-xl` with a 1px border and an 8px
   gap, on the sidebar tint.
-- Sidebar groups: "Job search" (Today, Queue with the number still queued, Answers, Stats), Admin for admins, and Settings
+- Sidebar groups: "Job search" (Today, Queue with the number still queued, Applications, Answers, Stats), Admin for admins, and Settings
   at the bottom above the user. The count shows after hydration, so server and browser never disagree about it.
 - Sidebar width: an icon rail from `md`, the full 256px sidebar from `xl`. The trigger overrides that until the window
   crosses `xl` again. Both the rail and the full sidebar are rendered and CSS shows one (`xl`), so the first
@@ -264,7 +265,7 @@ holds. A non admin gets the not found page (`FORBIDDEN` becomes `notFound()`), n
   - Top bar 56px: `skiffr` wordmark, search icon button, user menu button (avatar). The user menu holds theme,
     Settings and Sign out, so sign out and theme are always reachable.
   - Bottom tab bar 56px plus the safe-area inset: Today, Queue, Answers, Stats, More. More opens one bottom sheet
-    with Settings (and its sub pages), Admin and Appearance. This is the only trigger for that sheet.
+    with Applications, Settings (and its sub pages), Admin and Appearance. This is the only trigger for that sheet.
   - Stacking from the bottom edge: tab bar, then a sticky page action if the page has one (queue "Open next", 56px),
     then toasts above both (`bottom: calc(tab bar + action bar + safe-area inset + 16px)`). Page content gets matching bottom padding
     so nothing is hidden.

@@ -30,7 +30,7 @@ export function TabBar({ isAdmin }: { isAdmin: boolean }) {
         data-shell-tab-bar=""
         className="fixed inset-x-0 bottom-0 z-bar grid h-[calc(var(--tab-bar-h)+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {PRIMARY_NAV.map((item) => {
+        {PRIMARY_NAV.filter((item) => !item.inMore).map((item) => {
           const active = isNavActive(item, pathname)
           return (
             <Link
@@ -59,9 +59,15 @@ export function TabBar({ isAdmin }: { isAdmin: boolean }) {
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]">
           <SheetHeader>
             <SheetTitle>More</SheetTitle>
-            <SheetDescription className="sr-only">Settings and admin pages.</SheetDescription>
+            <SheetDescription className="sr-only">Applications, settings and admin pages.</SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-4 px-4 pb-4">
+            <MoreLinks
+              label="Job search pages"
+              links={PRIMARY_NAV.filter((item) => item.inMore)}
+              pathname={pathname}
+              onNavigate={() => setMore(false)}
+            />
             <MoreLinks
               label="Settings pages"
               links={SETTINGS_GROUPS.flatMap((group) => group.entries).map((entry) => ({

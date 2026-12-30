@@ -83,6 +83,8 @@ export const LEARNING_AUTOFILL_VALUE_MAX = 300
 export const CLEARED_STOP_MIN = 3
 export const FIELD_EVENT_RETENTION_DAYS = 90
 export const FIELD_EVENT_PURGE_BATCH = 500
+export const FILL_EVENTS_MAX = 5_000
+export const FILL_GAP_MINUTES = 30
 export const ANSWERS_PER_USER_MAX = 2_000
 export const SITE_PROFILES_PER_USER_MAX = 500
 /** Saved forms of one site: a busy site can't push the others out, the oldest of its own go first. */
