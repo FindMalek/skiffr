@@ -94,7 +94,9 @@ const EXPORT_KEYS: Record<string, string[]> = {
   fieldEvents: [
     "applicationId",
     "createdAt",
+    "fieldId",
     "fieldType",
+    "fillId",
     "filledValue",
     "finalValue",
     "fingerprint",

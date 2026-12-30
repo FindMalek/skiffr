@@ -50,7 +50,7 @@ The provider keeps what its own terms say. Leave the keys unset to send nothing:
 
 ### What the api stores about learning
 
-For every filled field the api keeps one event: the raw field label, the filled value and the final value, up to 2000 characters each, plus the site, the control type and an outcome (accepted, corrected, cleared). Answers you correct become learned answers, with an embedding of the question label only.
+For every filled field the api keeps one event: the raw field label, the filled value and the final value, up to 2000 characters each, plus the site, the control type, an outcome (accepted, corrected, cleared), a random id of the fill and the id of the field in the form. Answers you correct become learned answers, with an embedding of the question label only.
 
 - fields with sensitive labels or autocomplete tokens, and values that look like a card number (Luhn), an IBAN or a US social security number, are never stored or filled. The content script carries a short floor of word lists, the api the longer ones plus the model's verdict, see [sensitive fields](/docs/sensitive-fields). A question the model called sensitive is remembered as a hash of its text, never as text
 - events of a form you saved as an application stay until you delete that application, and after that the 90 days below apply again. Saving deletes the private fields of the form and older records of a field that has a newer one. What skiffr had filled in a field you changed stays with your answer

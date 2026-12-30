@@ -4,6 +4,7 @@ import type { FillSender } from "./fill-request"
 import { createLearningRecordHandler } from "./learning-record"
 
 const BATCH = "0b5c7a62-3f0e-4c0e-9a39-0d2e8a3f2f11"
+const FILL = "1c6d8b73-4a1f-4d1f-8b4a-1e3f9b4a3a22"
 
 const event = (extra: object = {}) => ({
   label: "First name",
@@ -19,6 +20,7 @@ const message = (extra: object = {}) => ({
   type: "learning-record",
   siteKey: "jobs.example.com",
   batchId: BATCH,
+  fillId: FILL,
   events: [event()],
   ...extra,
 })
@@ -67,7 +69,7 @@ function setup(options: { trusted?: boolean; fail?: unknown; hold?: Promise<void
 test("a batch from the active tab is recorded with its batch id", async () => {
   const { handler, recorded } = setup()
   expect(await handler.handle(message(), sender())).toEqual({ ok: true })
-  expect(recorded).toEqual([{ siteKey: "jobs.example.com", batchId: BATCH, events: [event()] }])
+  expect(recorded).toEqual([{ siteKey: "jobs.example.com", batchId: BATCH, fillId: FILL, events: [event()] }])
 })
 
 test("other messages are left alone", () => {

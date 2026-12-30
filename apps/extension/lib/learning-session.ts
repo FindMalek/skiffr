@@ -1,5 +1,6 @@
+import { canonicalizeJob } from "@skiffr/common/utils"
 import { siteKey } from "./detect/ats"
-import { type CollectedField, type FieldMapping, type FillSummary, watchEdits } from "./fill"
+import { type CollectedField, type FieldMapping, type FillSummary, readField, watchEdits } from "./fill"
 import {
   type FillErrorCode,
   LEARNING_IDLE_MS,
@@ -7,7 +8,7 @@ import {
   LEARNING_RETRY_DELAYS_MS,
 } from "./fill-config"
 import { buildEvents } from "./learning-events"
-import { type LiveField, liveFields } from "./learning-fields"
+import { type LiveField, leftFields, liveFields, masked } from "./learning-fields"
 import { type LearningRecordMessage, learningRecordResponseSchema } from "./messages"
 
 export type LearningStart = {
@@ -23,6 +24,7 @@ export type LearningSessionDeps = {
   win?: Window
   url?: () => string
   newBatchId?: () => string
+  newFillId?: () => string
   idleMs?: number
   retryDelaysMs?: readonly number[]
   /**
@@ -57,6 +59,9 @@ function mainForm(entries: LiveField[]): HTMLFormElement | null {
 }
 
 type Active = {
+  fillId: string
+  url: string
+  answered: Set<string>
   roots: ParentNode[]
   fields: CollectedField[]
   /** What the fill put in each field. */
@@ -95,12 +100,15 @@ export function createLearningSession({
   win = window,
   url = () => location.href,
   newBatchId = () => crypto.randomUUID(),
+  newFillId = () => crypto.randomUUID(),
   idleMs = LEARNING_IDLE_MS,
   retryDelaysMs = LEARNING_RETRY_DELAYS_MS,
   onSubmitted,
   activated = () => win.navigator.userActivation?.isActive === true,
 }: LearningSessionDeps): LearningSession {
   let current: Active | null = null
+  /** Batches of forms that were left while the api could not be reached. They go out again with the next batch. */
+  const unsent: LearningRecordMessage[] = []
 
   type Built = { message: LearningRecordMessage; values: Map<string, string> }
 
@@ -116,12 +124,18 @@ export function createLearningSession({
         const entry = byId.get(field.id) as LiveField
         const mapping = active.mappings.get(field.id)
         const form = (field.el as HTMLInputElement).form
-        if (entry.blank || (main && !entry.gone && form && form !== main)) return { filled: "", final: "", mapping }
+        if (entry.blank || (main && !entry.gone && form && form !== main)) {
+          return { filled: "", final: "", mapping }
+        }
         const filled = active.baseline.get(field.id) ?? ""
         const edited = active.finals.get(field.id)
         // a control the page swapped in was never watched, and a field the fill left empty holds what was typed in it
         const read = entry.replaced || (edited === undefined && filled === "")
-        const final = entry.gone ? (edited ?? filled) : read ? entry.value : (edited ?? filled)
+        const final = entry.gone
+          ? (edited ?? active.sent.get(field.id) ?? filled)
+          : read
+            ? entry.value
+            : (edited ?? filled)
         values.set(field.id, final)
         // a field that did not change since the last delivered batch stays in the form but counts for nothing
         if (active.sent.get(field.id) === final) return { filled: "", final: "", mapping }
@@ -130,7 +144,10 @@ export function createLearningSession({
       },
     )
     return events.length > 0
-      ? { message: { type: "learning-record", siteKey: site, batchId: newBatchId(), events }, values }
+      ? {
+          message: { type: "learning-record", siteKey: site, batchId: newBatchId(), fillId: active.fillId, events },
+          values,
+        }
       : null
   }
 
@@ -159,10 +176,23 @@ export function createLearningSession({
     if (current === active) current = null
   }
 
+  const hasAnswer = ({ baseline, finals, sent }: Active, id: string) =>
+    Boolean(baseline.get(id) || finals.get(id) || sent.get(id))
+
+  /** Undefined when only the address changed and the board is not one whose job ids are known. */
+  function isAnotherJob(active: Active): boolean | undefined {
+    if (url() === active.url) return false
+    const [before, after] = [canonicalizeJob(active.url), canonicalizeJob(url())]
+    return before.vendor && after.vendor ? before.canonicalId !== after.canonicalId : undefined
+  }
+
+  const fieldsOf = (active: Active) => (isAnotherJob(active) ? leftFields : liveFields)(active.roots, active.fields)
+
   function forget(active: Active, gone: LiveField[]): void {
     const ids = new Set(gone.map((entry) => entry.field.id))
     active.fields = active.fields.filter((field) => !ids.has(field.id))
     for (const id of ids) {
+      if (hasAnswer(active, id)) active.answered.add(id)
       active.baseline.delete(id)
       active.finals.delete(id)
       active.mappings.delete(id)
@@ -174,7 +204,7 @@ export function createLearningSession({
   /** Fields whose control left the page (the next step of a form) go out as a batch of their own, then leave the session. */
   function retire(active: Active): Promise<void> {
     active.retiring ??= (async () => {
-      const gone = liveFields(active.roots, active.fields).filter((entry) => entry.gone)
+      const gone = fieldsOf(active).filter((entry) => entry.gone)
       const built = gone.length > 0 ? build(active, gone) : null
       if (!built) return
       active.stuck = !(await deliver(built.message))
@@ -188,11 +218,13 @@ export function createLearningSession({
 
   async function sendBatch(active: Active): Promise<void> {
     clearTimeout(active.idle)
-    let entries = liveFields(active.roots, active.fields)
+    let entries = fieldsOf(active)
     // after a failed try the gone fields travel with the rest: waiting for them again could cost the last step its submit
     if (!active.stuck && entries.some((entry) => entry.gone)) {
       await retire(active)
-      entries = liveFields(active.roots, active.fields)
+      // the page can show another form by now
+      if (current !== active) return
+      entries = fieldsOf(active)
     }
     active.dirty = false
     // a batch has a cap: the step on the page goes in first
@@ -207,6 +239,8 @@ export function createLearningSession({
     for (const [id, value] of built.values) active.sent.set(id, value)
     forget(active, gone)
     active.stuck = false
+    // after the batch: the worker takes one at a time, and the page may be closing
+    resend()
   }
 
   function flush(active: Active): void {
@@ -238,6 +272,8 @@ export function createLearningSession({
         start.root,
         start.summary,
         (report) => {
+          const field = active.fields.find((known) => known.id === report.fieldId)
+          if (isAnotherJob(active) || (field && masked(field.el))) return
           active.finals.set(report.fieldId, report.finalValue)
           active.dirty = true
           rearm(active)
@@ -256,6 +292,7 @@ export function createLearningSession({
       if (field.status !== "filled" || field.value === undefined) continue
       active.baseline.set(field.id, field.value)
       active.finals.delete(field.id)
+      if (active.sent.get(field.id) !== field.value) active.sent.delete(field.id)
       if (field.moved) active.moved.add(field.id)
       else active.moved.delete(field.id)
     }
@@ -268,6 +305,9 @@ export function createLearningSession({
 
   function open(start: LearningStart): Active {
     const active: Active = {
+      fillId: newFillId(),
+      url: url(),
+      answered: new Set(),
       roots: [start.root],
       fields: [...start.fields],
       baseline: new Map(),
@@ -304,9 +344,57 @@ export function createLearningSession({
     return active
   }
 
+  /**
+   * A fill goes on only while an answer of it is still on the page. One page can go from job to job without loading, and
+   * a form too many costs less than one job's answers written over another's: the api joins the steps of a form.
+   */
+  function isAnotherForm(active: Active, start: LearningStart): boolean {
+    const anotherJob = isAnotherJob(active)
+    if (anotherJob) return true
+    if (active.answered.size === 0 && !active.fields.some((field) => hasAnswer(active, field.id))) return false
+    const controls = new Map(active.fields.map((field) => [field.id, field.el]))
+    const refilled = new Set(start.summary.fields.flatMap((field) => (field.status === "filled" ? [field.id] : [])))
+    const asksAgain = start.fields.some(
+      (field) =>
+        (active.answered.has(field.id) || hasAnswer(active, field.id)) &&
+        (anotherJob === undefined || controls.get(field.id) !== field.el) &&
+        (refilled.has(field.id) || readField(field) === ""),
+    )
+    if (asksAgain) return true
+    const roots = active.roots.includes(start.root) ? active.roots : [...active.roots, start.root]
+    return !liveFields(roots, active.fields).some(
+      (entry) =>
+        !refilled.has(entry.field.id) &&
+        !entry.gone &&
+        !entry.blank &&
+        entry.value !== "" &&
+        hasAnswer(active, entry.field.id),
+    )
+  }
+
+  function leave(active: Active): void {
+    const entries = leftFields(active.roots, active.fields)
+    end(active)
+    void Promise.all([active.run, active.retiring]).then(async () => {
+      if (active.batches > 0 && !active.dirty) return
+      const built = build(active, entries)
+      if (built && !(await deliver(built.message))) unsent.push(built.message)
+    })
+  }
+
+  function resend(): void {
+    for (const message of unsent.splice(0)) {
+      void deliver(message).then((ok) => {
+        if (!ok) unsent.push(message)
+      })
+    }
+  }
+
   return {
     begin(start) {
+      if (current && isAnotherForm(current, start)) leave(current)
       const active = current ?? open(start)
+      active.url = url()
       current = active
       absorb(active, start)
     },

@@ -80,6 +80,7 @@ export const learningRecordMessageSchema = z.strictObject({
   siteKey: siteKeySchema,
   /** Made once per batch and sent again unchanged on a retry. */
   batchId: z.uuid(),
+  fillId: z.uuid(),
   events: z.array(z.strictObject(fieldEventInputSchema.shape)).min(1).max(LEARNING_FIELDS_MAX),
 })
 

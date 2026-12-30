@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import { collectFields, fillPage } from "./fill"
 import { mount, trusted } from "./fill/test-dom"
-import { createLearningSession } from "./learning-session"
+import { createLearningSession, type LearningSession } from "./learning-session"
 import type { LearningRecordMessage } from "./messages"
+
+const OK = { ok: true }
+const DOWN = { ok: false, code: "unavailable" }
 
 const FORM = `<form id="app">
   <label for="first">First name</label><input id="first" type="text">
@@ -18,6 +21,7 @@ async function setup(
     html?: string
     idleMs?: number
     retryDelaysMs?: number[]
+    url?: () => string
     onSubmitted?: () => void
     activated?: () => boolean
   } = {},
@@ -40,7 +44,7 @@ async function setup(
     },
     doc: document,
     win: window as unknown as Window,
-    url: () => "https://jobs.example.com/apply",
+    url: options.url ?? (() => "https://jobs.example.com/apply"),
     newBatchId: () => crypto.randomUUID(),
     idleMs: options.idleMs ?? 60_000,
     retryDelaysMs: options.retryDelaysMs ?? [1, 1],
@@ -291,21 +295,21 @@ describe("learning session", () => {
   })
 
   test("after the cap a quiet spell sends nothing, leaving the page does", async () => {
-    const { sent, type, submit, fire, window } = await setup(undefined, { idleMs: 20 })
+    const { sent, type, submit, fire, window } = await setup(undefined, { idleMs: 200 })
     for (let i = 0; i < 3; i++) {
       type("#city", `City ${i}`)
       submit()
       await Bun.sleep(5)
     }
     type("#city", "Porto")
-    await Bun.sleep(50)
+    await Bun.sleep(300)
     expect(sent).toHaveLength(3)
     fire(window, "pagehide")
     expect(byLabel(sent[3], "City")?.finalValue).toBe("Porto")
   })
 
   test("a new fill on the same page starts the cap again", async () => {
-    const { sent, type, submit, refill } = await setup(undefined, { idleMs: 20 })
+    const { sent, type, submit, refill } = await setup(undefined, { idleMs: 200 })
     for (let i = 0; i < 3; i++) {
       type("#city", `City ${i}`)
       submit()
@@ -313,7 +317,7 @@ describe("learning session", () => {
     }
     refill()
     type("#city", "Porto")
-    await Bun.sleep(50)
+    await Bun.sleep(300)
     expect(byLabel(sent[3], "City")?.finalValue).toBe("Porto")
   })
 
@@ -390,6 +394,273 @@ describe("learning session", () => {
       await Bun.sleep(5)
     }
     expect(sent).toHaveLength(3)
+  })
+
+  test("every batch of a fill carries its id and the ids of its fields", async () => {
+    const { sent, type, submit } = await setup()
+    submit()
+    await Bun.sleep(5)
+    type("#city", "Porto")
+    submit()
+    expect(sent[1]?.fillId).toBe(sent[0]?.fillId ?? "")
+    const id = byLabel(sent[0], "City")?.fieldId
+    expect(id).toBeDefined()
+    expect(byLabel(sent[1], "City")?.fieldId).toBe(id ?? "")
+  })
+
+  test("the next job on the same page is another fill, and the first one keeps its own answers", async () => {
+    const { sent, type, submit, session, document, $ } = await setup()
+    type("#city", "Porto")
+    const form = $("#app")
+    form.replaceWith(form.cloneNode(true))
+    for (const id of ["#first", "#city"]) $<HTMLInputElement>(id).value = ""
+    const fields = collectFields(document).filter((field) =>
+      ["First name", "City"].includes(field.descriptor.label ?? ""),
+    )
+    const profile = { action: "profile" as const, confidence: 1, reason: "" }
+    const mapping = fields.map((field) => ({
+      ...profile,
+      id: field.id,
+      key: field.descriptor.label === "City" ? "city" : "first",
+    }))
+    const summary = await fillPage({ root: document, fields, mapping, values: { first: "Ada", city: "Lisbon" } })
+    session.begin({ root: document, fields, mapping, summary })
+    await Bun.sleep(5)
+    submit()
+    await Bun.sleep(5)
+    expect(sent.map((batch) => byLabel(batch, "City")?.finalValue)).toEqual(["Porto", "Lisbon"])
+    expect(sent[1]?.fillId).not.toBe(sent[0]?.fillId ?? "")
+  })
+
+  async function fillAgain(session: LearningSession, document: Document, values: Record<string, string>) {
+    const fields = collectFields(document).filter((field) => (field.descriptor.label ?? "") in values)
+    const profile = { action: "profile" as const, confidence: 1, reason: "" }
+    const mapping = fields.map((field) => ({ ...profile, id: field.id, key: field.descriptor.label ?? "" }))
+    const summary = await fillPage({ root: document, fields, mapping, values })
+    session.begin({ root: document, fields, mapping, summary })
+    await Bun.sleep(5)
+  }
+  const cities = (sent: LearningRecordMessage[]) =>
+    sent.flatMap((batch) =>
+      byLabel(batch, "City")?.finalValue ? [[batch.fillId, byLabel(batch, "City")?.finalValue]] : [],
+    )
+
+  test("a site that keeps its inputs for the next job starts another fill when they are filled again", async () => {
+    let url = "https://jobs.example.com/jobs/a"
+    const { sent, submit, session, document, $ } = await setup(undefined, { url: () => url })
+    submit()
+    await Bun.sleep(5)
+    url = "https://jobs.example.com/jobs/b"
+    $<HTMLInputElement>("#city").value = ""
+    await fillAgain(session, document, { City: "Porto" })
+    submit()
+    await Bun.sleep(5)
+    const [first, second] = cities(sent)
+    expect([first?.[1], second?.[1]]).toEqual(["Lisbon", "Porto"])
+    expect(second?.[0]).not.toBe(first?.[0] ?? "")
+  })
+
+  test("a field emptied and filled again is the same fill, also after the address of a step changed", async () => {
+    let url = "https://jobs.example.com/jobs/a"
+    const { sent, submit, session, document, $ } = await setup(undefined, { url: () => url })
+    url = "https://jobs.example.com/jobs/a/step-2"
+    session.begin({ root: document, fields: [], mapping: [], summary: { fields: [] } as never })
+    $<HTMLInputElement>("#city").value = ""
+    await fillAgain(session, document, { City: "Porto" })
+    submit()
+    await Bun.sleep(5)
+    expect(new Set(sent.map((batch) => batch.fillId)).size).toBe(1)
+  })
+
+  test("a panel that empties its inputs for the next job on the same address starts another fill", async () => {
+    const { sent, submit, session, document, $ } = await setup()
+    submit()
+    await Bun.sleep(5)
+    for (const id of ["#first", "#city"]) $<HTMLInputElement>(id).value = ""
+    await fillAgain(session, document, { "First name": "Ada", City: "Porto" })
+    submit()
+    await Bun.sleep(5)
+    const [first, second] = cities(sent)
+    expect([first?.[1], second?.[1]]).toEqual(["Lisbon", "Porto"])
+    expect(second?.[0]).not.toBe(first?.[0] ?? "")
+  })
+
+  test("the next job of a known board is not read or typed into the first one before it is filled", async () => {
+    const job = "https://job-boards.greenhouse.io/acme/jobs/"
+    let url = `${job}1`
+    const { sent, type, submit, $ } = await setup(undefined, { url: () => url })
+    submit()
+    await Bun.sleep(5)
+    type("#city", "Faro")
+    url = `${job}2`
+    $("#first").replaceWith($("#first").cloneNode(true))
+    $<HTMLInputElement>("#first").value = "Bob"
+    type("#city", "Porto")
+    submit()
+    await Bun.sleep(5)
+    expect(cities(sent).map(([, city]) => city)).toEqual(["Lisbon", "Faro"])
+    expect(JSON.stringify(sent)).not.toMatch(/Bob|Porto/)
+  })
+
+  test("a label that shows an error while the person types does not lose the edit", async () => {
+    const { sent, type, submit, $ } = await setup()
+    $("label[for=city]").textContent = "City (too short)"
+    type("#city", "Faro")
+    $("label[for=city]").textContent = "City"
+    submit()
+    await Bun.sleep(5)
+    expect(byLabel(sent[0], "City")?.finalValue).toBe("Faro")
+  })
+
+  test("what is typed in a masked input stays on the page, also when the input is gone by the time of the send", async () => {
+    const { sent, type, submit, window, $ } = await setup()
+    const styleOf = window.getComputedStyle.bind(window)
+    Object.assign(window, {
+      getComputedStyle: (el: Parameters<typeof styleOf>[0]) => {
+        const style = styleOf(el)
+        const read = style.getPropertyValue.bind(style)
+        return Object.assign(style, {
+          getPropertyValue: (name: string) =>
+            el.id === "city" && name.endsWith("text-security") ? "disc" : read(name),
+        })
+      },
+    })
+    type("#city", "secret-pin")
+    $("#city").remove()
+    submit()
+    await Bun.sleep(5)
+    expect(sent.length).toBeGreaterThan(0)
+    expect(JSON.stringify(sent)).not.toContain("secret-pin")
+  })
+
+  test("a form with none of the earlier questions is another fill", async () => {
+    const { sent, submit, session, document, $ } = await setup()
+    submit()
+    await Bun.sleep(5)
+    $("#app").innerHTML = '<label for="town">Town</label><input id="town">'
+    await fillAgain(session, document, { Town: "Porto" })
+    submit()
+    await Bun.sleep(5)
+    expect(byLabel(sent.at(-1), "Town")?.finalValue).toBe("Porto")
+    expect(sent.at(-1)?.fillId).not.toBe(sent[0]?.fillId ?? "")
+  })
+
+  test("what the next job shows while a batch is on its way is not read into the first job", async () => {
+    const gate = Promise.withResolvers<void>()
+    let calls = 0
+    const { sent, submit, session, document, $ } = await setup(async () => {
+      if (++calls === 1) await gate.promise
+      return OK
+    })
+    $("#city").remove()
+    submit()
+    $("#app").innerHTML =
+      '<label for="first">First name</label><input id="first"><label for="city">City</label><input id="city">'
+    await fillAgain(session, document, { "First name": "Bob", City: "Porto" })
+    gate.resolve()
+    await Bun.sleep(10)
+    submit()
+    await Bun.sleep(5)
+    const firstJob = sent.filter((batch) => batch.fillId === sent[0]?.fillId)
+    expect(JSON.stringify(firstJob)).not.toMatch(/Bob|Porto/)
+    expect(cities(sent).map(([, city]) => city)).toEqual(["Lisbon", "Porto"])
+  })
+
+  test("what is typed in an input that asks something else by now is not an answer of the first job", async () => {
+    const job = "https://job-boards.greenhouse.io/acme/jobs/"
+    let url = `${job}1`
+    const { sent, type, session, document, $ } = await setup(undefined, { url: () => url })
+    $("label[for=city]").textContent = "Salary expectation"
+    type("#city", "90000")
+    url = `${job}2`
+    await fillAgain(session, document, { "First name": "Ada" })
+    expect(sent.length).toBeGreaterThan(0)
+    expect(JSON.stringify(sent)).not.toContain("90000")
+  })
+
+  test("a form left while the api was down goes out with the next batch", async () => {
+    let down = true
+    const { sent, submit, session, document, $ } = await setup(async () => (down ? DOWN : OK), { retryDelaysMs: [] })
+    $("#app").innerHTML = '<label for="town">Town</label><input id="town">'
+    await fillAgain(session, document, { Town: "Porto" })
+    const failed = sent[0]?.batchId ?? ""
+    down = false
+    submit()
+    await Bun.sleep(5)
+    expect(sent.filter((batch) => batch.batchId === failed)).toHaveLength(2)
+    expect(sent.at(-1)?.batchId).toBe(failed)
+  })
+
+  test("a field that was cleared, sent and filled again is not left as cleared", async () => {
+    const { sent, type, submit, session, document, $ } = await setup()
+    type("#city", "")
+    submit()
+    await Bun.sleep(5)
+    await fillAgain(session, document, { City: "Lisbon" })
+    $("#city").remove()
+    submit()
+    await Bun.sleep(5)
+    expect(cities(sent).at(-1)?.[1]).toBe("Lisbon")
+  })
+
+  test("another job id in the address is another fill even in the same controls, another page of the same job is not", async () => {
+    const job = "https://job-boards.greenhouse.io/acme/jobs/"
+    let url = `${job}1`
+    const { sent, type, submit, refill, session, document } = await setup(undefined, { url: () => url })
+    submit()
+    await Bun.sleep(5)
+    url = `${job}1?step=2`
+    session.begin({ root: document, fields: [], mapping: [], summary: { fields: [] } as never })
+    type("#city", "Porto")
+    submit()
+    await Bun.sleep(5)
+    url = `${job}2`
+    refill()
+    submit()
+    const fills = sent.map((batch) => batch.fillId)
+    expect(fills[1]).toBe(fills[0] ?? "")
+    expect(fills.at(-1)).not.toBe(fills[0] ?? "")
+  })
+
+  test("a value sent from a swapped control is not lost when the control leaves the page", async () => {
+    const { sent, submit, session, $ } = await setup()
+    const old = $<HTMLInputElement>("#city")
+    old.replaceWith(old.cloneNode(true))
+    $<HTMLInputElement>("#city").value = "Porto"
+    submit()
+    await Bun.sleep(5)
+    $("#city").remove()
+    session.begin({ root: $("#header"), fields: [], mapping: [], summary: { fields: [] } as never })
+    await Bun.sleep(5)
+    expect(sent.map((batch) => byLabel(batch, "City")?.finalValue).filter(Boolean)).toEqual(["Porto"])
+  })
+
+  test("a question answered on a step that was already sent and left does not come back into the same fill", async () => {
+    const { sent, submit, session, document, $ } = await setup()
+    $("#city").remove()
+    session.begin({ root: document, fields: [], mapping: [], summary: { fields: [] } as never })
+    await Bun.sleep(5)
+    $("#app").insertAdjacentHTML("afterbegin", '<label for="city">City</label><input id="city">')
+    const fields = collectFields(document).filter((field) => field.descriptor.label === "City")
+    session.begin({ root: document, fields, mapping: [], summary: { fields: [] } as never })
+    $<HTMLInputElement>("#city").value = "Faro"
+    submit()
+    await Bun.sleep(5)
+    const cities = sent.filter((batch) => byLabel(batch, "City")?.finalValue)
+    expect(cities.map((batch) => byLabel(batch, "City")?.finalValue)).toEqual(["Lisbon", "Faro"])
+    expect(cities[1]?.fillId).not.toBe(cities[0]?.fillId ?? "")
+  })
+
+  test("the same controls rendered again with their values are still the same fill", async () => {
+    const { sent, submit, session, document, $ } = await setup()
+    submit()
+    await Bun.sleep(5)
+    $("#app").replaceWith($("#app").cloneNode(true))
+    const fields = collectFields(document).filter((field) => field.descriptor.label === "City")
+    session.begin({ root: document, fields, mapping: [], summary: { fields: [] } as never })
+    submit()
+    await Bun.sleep(5)
+    expect(new Set(sent.map((batch) => batch.fillId)).size).toBe(1)
   })
 
   test("a field relabelled after the fill is not recorded", async () => {

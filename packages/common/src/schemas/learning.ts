@@ -4,6 +4,7 @@ import {
   AI_OPTIONS_MAX,
   FIELD_EVENT_SOURCES,
   LABEL_MAX,
+  LEARNING_FIELD_ID_MAX,
   LEARNING_FIELDS_MAX,
   LEARNING_REQUEST_CHARS_MAX,
   LEARNING_VALUE_MAX,
@@ -81,6 +82,7 @@ export const fieldEventInputSchema = z.object({
   filledValue: text(LEARNING_VALUE_MAX),
   finalValue: text(LEARNING_VALUE_MAX),
   source: z.enum(FIELD_EVENT_SOURCES),
+  fieldId: z.string().min(1).max(LEARNING_FIELD_ID_MAX).optional(),
 })
 
 export const recordInputSchema = z
@@ -89,6 +91,7 @@ export const recordInputSchema = z
     applicationId: z.uuid().optional(),
     /** Sent once per batch and reused on a retry, so a retry changes nothing. */
     batchId: z.uuid().optional(),
+    fillId: z.uuid().optional(),
     events: z.array(fieldEventInputSchema).min(1).max(LEARNING_FIELDS_MAX),
   })
   .refine(

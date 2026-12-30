@@ -31,6 +31,7 @@ const readRows = (db: Reader, userId: string, only: SQL | undefined) =>
       finalValue: fieldEvent.finalValue,
       source: fieldEvent.source,
       outcome: fieldEvent.outcome,
+      fillId: fieldEvent.fillId,
       createdAt: fieldEvent.createdAt,
     })
     .from(fieldEvent)
@@ -39,14 +40,16 @@ const readRows = (db: Reader, userId: string, only: SQL | undefined) =>
     .$dynamic()
 
 /**
- * Events carry no form id. One request writes all its events at the same instant. Later requests for the same form send
- * only the fields that changed, each with the value skiffr first filled, so that value finds the form they belong to. A
- * form whose fields come back with the same final values was filled again: that is a new form.
+ * Events of one fill share its id. An extension that sends none leaves it to be guessed: one request writes all its
+ * events at the same instant. Later requests for the same form send only the fields that changed, each with the value
+ * skiffr first filled, so that value finds the form they belong to. A form whose fields come back with the same final
+ * values was filled again: that is a new form.
  */
 function continues(form: Form, batch: Row[], at: number): boolean {
   const age = at - form.last
   const known = batch.filter((row) => form.rows.some((old) => old.fingerprint === row.fingerprint))
   if (known.length === 0) return age <= FILL_GAP_MINUTES * MINUTE_MS
+  if (batch[0]?.fillId || form.rows.some((row) => row.fillId)) return false
   if (age > DAY_MS || !known.every((row) => form.rows.some((old) => sameField(old, row)))) return false
   // an edit past the cut, or of spaces only, comes back with the value already stored: one such field is not a new fill
   const again = known.filter(
@@ -75,16 +78,19 @@ function addBatch(form: Form, batch: Row[], at: number): void {
 function groupForms(newestFirst: Row[]): Form[] {
   const batches = new Map<string, Row[]>()
   for (const row of [...newestFirst].reverse()) {
-    const key = `${row.applicationId ?? row.siteKey} ${row.createdAt.getTime()}`
+    const key = `${row.applicationId ?? row.siteKey} ${row.fillId ?? row.createdAt.getTime()}`
     const batch = batches.get(key)
     if (batch) batch.push(row)
     else batches.set(key, [row])
   }
   const formsAt = new Map<string, Form[]>()
-  for (const batch of batches.values()) {
+  const dated = [...batches.values()].map((batch) => ({
+    batch,
+    at: Math.max(...batch.map((row) => row.createdAt.getTime())),
+  }))
+  for (const { batch, at } of dated.sort((a, b) => a.at - b.at)) {
     const [first] = batch
     if (!first) continue
-    const at = first.createdAt.getTime()
     const place = first.applicationId ?? first.siteKey
     const here = formsAt.get(place) ?? []
     formsAt.set(place, here)

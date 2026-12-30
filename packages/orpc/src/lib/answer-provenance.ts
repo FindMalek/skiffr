@@ -55,7 +55,7 @@ export async function answerProvenance(
       .select({
         label: fieldEvent.normalizedLabel,
         site: fieldEvent.siteKey,
-        forms: n(sql`count(distinct ${fieldEvent.createdAt})`),
+        forms: n(sql`count(distinct coalesce(${fieldEvent.fillId}::text, ${fieldEvent.createdAt}::text))`),
         first: min(fieldEvent.createdAt).mapWith(fieldEvent.createdAt),
         used: sql<Date | null>`max(${fieldEvent.createdAt}) filter (where ${fieldEvent.source} = 'answer')`.mapWith(
           fieldEvent.createdAt,

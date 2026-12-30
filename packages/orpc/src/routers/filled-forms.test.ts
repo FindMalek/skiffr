@@ -4,10 +4,10 @@ import { vector } from "@electric-sql/pglite-pgvector"
 import { call } from "@orpc/server"
 import { SENSITIVE_POLICY_VERSION } from "@skiffr/ai"
 import type { Session } from "@skiffr/auth"
-import { application, type Db, fieldEvent, job, sensitiveVerdict, user } from "@skiffr/db"
+import { answer, application, type Db, fieldEvent, job, sensitiveVerdict, user } from "@skiffr/db"
 import * as schema from "@skiffr/db/schema"
 import { createTestDb, strictDateSerializers } from "@skiffr/db/test-db"
-import { eq, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/pglite"
 import { migrate } from "drizzle-orm/pglite/migrator"
 import type { Context } from "../context"
@@ -378,4 +378,199 @@ test("no other client can create a job that looks like it came from a form", asy
   const me = await person()
   const input = { url: "https://acme.dev/1", ...ROLE, source: "form" }
   await expect(call(appRouter.jobs.create, input, { context: me.context })).rejects.toThrow()
+})
+
+type Answered = { fieldId: string; label: string; filled?: string; final: string }
+const batch = (me: Awaited<ReturnType<typeof person>>, fillId: string, fields: Answered[], siteKey = SITE) =>
+  call(
+    appRouter.learning.record,
+    {
+      siteKey,
+      fillId,
+      batchId: crypto.randomUUID(),
+      events: fields.map(({ fieldId, label, filled = "", final }) => ({
+        ...{ fieldId, label, type: "text", filledValue: filled, finalValue: final, source: "answer" as const },
+      })),
+    },
+    { context: me.context },
+  )
+const FILL = "00000000-0000-4000-8000-00000000000"
+
+test("a field counts once per fill: an accept, a correction, a second correction and a repeat are one answer", async () => {
+  const me = await person()
+  const city = { fieldId: "city", label: "City", filled: "Paris" }
+  await db.insert(answer).values({ userId: me.id, normalizedLabel: "city", rawLabel: "City", value: "Paris" })
+  await batch(me, `${FILL}1`, [{ ...city, final: "Paris" }])
+  await batch(me, `${FILL}1`, [{ ...city, final: "Lyonn" }])
+  await batch(me, `${FILL}1`, [{ ...city, final: "Lyon" }])
+  await batch(me, `${FILL}1`, [{ ...city, final: "Lyon" }])
+  const events = await eventsOf(me)
+  expect(events.map((row) => [row.finalValue, row.outcome])).toEqual([["Lyon", "corrected"]])
+  const [learned] = await db.select().from(answer).where(eq(answer.userId, me.id))
+  expect(learned).toMatchObject({ value: "Lyon", timesUsed: 1, timesCorrected: 1 })
+  const [site] = await call(appRouter.learning.siteProfiles, {}, { context: me.context })
+  expect(site).toMatchObject({ timesUsed: 1, fields: [{ value: "Lyon", timesUsed: 1, timesCorrected: 1 }] })
+})
+
+test("a form counts as used once per fill, however many batches it takes", async () => {
+  const me = await person()
+  const city = { fieldId: "city", label: "City" }
+  const phone = { fieldId: "phone", label: "Phone" }
+  await batch(me, `${FILL}1`, [
+    { ...city, filled: "Paris", final: "Paris" },
+    { ...phone, final: "" },
+  ])
+  await batch(me, `${FILL}1`, [
+    { ...city, final: "" },
+    { ...phone, filled: "123", final: "123" },
+  ])
+  const sites = await call(appRouter.learning.siteProfiles, {}, { context: me.context })
+  expect(sites.map((site) => site.timesUsed)).toEqual([1])
+})
+
+test("each step of a form counts as used, and the provenance counts the fill as one form", async () => {
+  const me = await person()
+  await db.insert(answer).values({ userId: me.id, normalizedLabel: "city", rawLabel: "City", value: "Paris" })
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", filled: "Paris", final: "Paris" }])
+  await batch(me, `${FILL}1`, [{ fieldId: "b", label: "City", filled: "Paris", final: "Paris" }])
+  await batch(me, `${FILL}1`, [{ fieldId: "c", label: "Notice", filled: "now", final: "now" }])
+  const sites = await call(appRouter.learning.siteProfiles, {}, { context: me.context })
+  expect(sites.map((site) => site.fields.map((field) => field.label).join()).sort()).toEqual(["city", "notice"])
+  expect(sites.find((site) => site.fields[0]?.label === "notice")?.timesUsed).toBe(1)
+  const origins = await call(appRouter.answers.provenance, {}, { context: me.context })
+  expect(origins.map((origin) => origin.forms)).toEqual([1])
+})
+
+test("a form is dated by its newest answer, whichever fill that came from", async () => {
+  const me = await person()
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", final: "Paris" }])
+  await batch(me, `${FILL}2`, [{ fieldId: "a", label: "Notice", final: "now" }])
+  await batch(me, `${FILL}1`, [{ fieldId: "b", label: "Phone", final: "123" }])
+  const newest = Math.max(...(await eventsOf(me)).map((row) => row.createdAt.getTime()))
+  const { forms } = await me.forms()
+  expect(forms).toHaveLength(1)
+  expect(new Date(forms[0]?.filledAt ?? 0).getTime()).toBe(newest)
+})
+
+test("a clear that is sent twice counts once", async () => {
+  const me = await person()
+  await db.insert(answer).values({ userId: me.id, normalizedLabel: "city", rawLabel: "City", value: "Paris" })
+  const cleared = [{ fieldId: "city", label: "City", filled: "Paris", final: "" }]
+  await batch(me, `${FILL}1`, cleared)
+  await batch(me, `${FILL}1`, cleared)
+  const [learned] = await db.select().from(answer).where(eq(answer.userId, me.id))
+  expect(learned).toMatchObject({ timesUsed: 1, timesCorrected: 1, timesCleared: 1 })
+})
+
+test("two fields with the same question are kept apart", async () => {
+  const me = await person()
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "Company", filled: "Acme", final: "Acme" }])
+  await batch(me, `${FILL}1`, [{ fieldId: "b", label: "Company", filled: "Acme", final: "Globex" }])
+  const { forms } = await me.forms()
+  expect(forms).toHaveLength(1)
+  expect(forms[0]?.fields.map((field) => field.finalValue).sort()).toEqual(["Acme", "Globex"])
+})
+
+test("two fills of one site minutes apart are two forms, also when the same question got the same value", async () => {
+  const me = await person()
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", filled: "Paris", final: "Paris" }])
+  await batch(me, `${FILL}2`, [{ fieldId: "a", label: "City", filled: "Paris", final: "Lyon" }])
+  await batch(me, `${FILL}1`, [{ fieldId: "z", label: "Phone", final: "123" }])
+  const { forms } = await me.forms()
+  expect(forms.map((form) => form.fields.map((field) => field.finalValue)).sort()).toEqual([["Lyon"], ["Paris", "123"]])
+})
+
+test("what is changed after the save stays with the application, with new fields too", async () => {
+  const me = await person()
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", filled: "Paris", final: "Paris" }])
+  const saved = await save(me, { formId: await formOf(me), ...ROLE })
+  await batch(me, `${FILL}1`, [
+    { fieldId: "a", label: "City", filled: "Paris", final: "Lyon" },
+    { fieldId: "b", label: "Phone", final: "123" },
+  ])
+  expect((await me.forms()).total).toBe(0)
+  expect(await answersOf(me, saved.id)).toEqual([
+    ["City", "Lyon"],
+    ["Phone", "123"],
+  ])
+})
+
+test("a fill id of someone else reaches nothing of theirs", async () => {
+  const [me, other] = [await person(), await person()]
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", final: "Paris" }])
+  await save(me, { formId: await formOf(me), ...ROLE })
+  await batch(other, `${FILL}1`, [{ fieldId: "a", label: "City", final: "Lyon" }])
+  expect((await eventsOf(me)).map((row) => row.finalValue)).toEqual(["Paris"])
+  expect((await eventsOf(other)).map((row) => row.applicationId)).toEqual([null])
+})
+
+test("two events that claim the same field are both kept", async () => {
+  const me = await person()
+  const twice = { fieldId: "a", label: "City" }
+  await batch(me, `${FILL}1`, [
+    { ...twice, final: "Paris" },
+    { ...twice, label: "Phone", final: "123" },
+  ])
+  expect((await eventsOf(me)).map((row) => row.finalValue).sort()).toEqual(["123", "Paris"])
+})
+
+test("a batch recorded while its form is saved ends up in the application, whole", async () => {
+  for (let round = 0; round < 10; round++) {
+    const me = await person()
+    await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", final: "Paris" }])
+    const formId = await formOf(me)
+    await Promise.all([
+      save(me, { formId, ...ROLE }),
+      batch(me, `${FILL}1`, [{ fieldId: "b", label: "Phone", final: "123" }]),
+    ])
+    expect((await eventsOf(me)).filter((row) => row.applicationId === null)).toEqual([])
+  }
+})
+
+test("a fill an hour before the last answer of another one stays a form of its own", async () => {
+  const me = await person()
+  const at = (minutes: number) => db.update(fieldEvent).set({ createdAt: new Date(Date.now() - minutes * 60_000) })
+  const mine = eq(fieldEvent.userId, me.id)
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", final: "Paris" }])
+  await at(120).where(mine)
+  await batch(me, `${FILL}2`, [{ fieldId: "a", label: "Notice", final: "now" }])
+  await at(60).where(and(mine, eq(fieldEvent.fillId, `${FILL}2`)))
+  await batch(me, `${FILL}1`, [{ fieldId: "b", label: "Phone", final: "123" }])
+  const { forms } = await me.forms()
+  expect(forms.map((form) => form.fields.length).sort()).toEqual([1, 2])
+})
+
+test("the same event twice in one batch counts once", async () => {
+  const me = await person()
+  await db.insert(answer).values({ userId: me.id, normalizedLabel: "city", rawLabel: "City", value: "Paris" })
+  const city = { fieldId: "a", label: "City", filled: "Paris", final: "Paris" }
+  await batch(me, `${FILL}1`, [city, city])
+  expect(await eventsOf(me)).toHaveLength(1)
+  const [learned] = await db.select().from(answer).where(eq(answer.userId, me.id))
+  expect(learned?.timesUsed).toBe(1)
+})
+
+test("a typed answer that is filled later keeps what was filled", async () => {
+  const me = await person()
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", final: "Porto" }])
+  await batch(me, `${FILL}1`, [{ fieldId: "a", label: "City", filled: "Lisbon", final: "Porto" }])
+  expect((await eventsOf(me)).map((row) => [row.filledValue, row.finalValue])).toEqual([["Lisbon", "Porto"]])
+})
+
+test("a form counts as used when its first batch held only corrections", async () => {
+  const me = await person()
+  const city = { fieldId: "a", label: "City", filled: "Paris" }
+  await batch(me, `${FILL}1`, [{ ...city, final: "Lyon" }])
+  await batch(me, `${FILL}1`, [{ ...city, final: "Paris" }])
+  const [site] = await call(appRouter.learning.siteProfiles, {}, { context: me.context })
+  expect(site?.timesUsed).toBe(1)
+})
+
+test("a correction too long to save does not hide the shorter one after it", async () => {
+  const me = await person()
+  const why = { fieldId: "a", label: "Why us", filled: "x" }
+  await batch(me, `${FILL}1`, [{ ...why, final: "y".repeat(400) }])
+  await batch(me, `${FILL}1`, [{ ...why, final: "short" }])
+  const [site] = await call(appRouter.learning.siteProfiles, {}, { context: me.context })
+  expect(site?.fields.map((field) => field.timesCorrected)).toEqual([1])
 })

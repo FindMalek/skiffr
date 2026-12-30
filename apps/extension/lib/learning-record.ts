@@ -43,10 +43,10 @@ export function createLearningRecordHandler(deps: LearningRecordDeps): LearningR
       if (sender.frameId !== 0 && !(await deps.isTrustedFrame(tabId, sender.frameId as number, sender.documentId))) {
         return { ok: false, code: "invalid" }
       }
-      const { siteKey: site, batchId, events } = parsed.data
+      const { siteKey: site, batchId, fillId, events } = parsed.data
       const kept = recordable(events)
       if (kept.length === 0) return { ok: true }
-      const input = recordInputSchema.safeParse({ siteKey: site, batchId, events: kept })
+      const input = recordInputSchema.safeParse({ siteKey: site, batchId, fillId, events: kept })
       if (!input.success) return { ok: false, code: "invalid" }
       const signal = AbortSignal.timeout(RECORD_TIMEOUT_MS)
       await deps.call((client) => client.learning.record(input.data, { signal }))

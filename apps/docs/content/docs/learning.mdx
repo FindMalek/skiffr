@@ -35,7 +35,7 @@ Every filled field is compared with its final value when you move on.
 - **Corrected:** your final value becomes the answer for that label, and its correction count goes up.
 - **Cleared:** counted as a correction. An empty value is never learned, and three clears in a row stop automatic filling of that answer.
 
-Each event is stored with the application it belongs to, which gives corrections per field skiffr filled for every application. A field it left empty and you typed in is not counted. The sequence over your applications is the metric to watch. Repeated sends of the same batch change nothing, so a retry never double counts.
+Each event is stored with the application it belongs to, which gives corrections per field skiffr filled for every application. A field it left empty and you typed in is not counted. The sequence over your applications is the metric to watch. Repeated sends of the same batch change nothing. Every batch also names its fill and its fields, so a later correction updates the field it is about and a field counts once per form.
 
 ## What is never learned
 
@@ -81,7 +81,6 @@ Limits today:
 - only after a skiffr fill, and fields that already had a value at fill time are not recorded
 - forms with more than 60 learnable fields only record the first 60
 - a batch is tried 3 times. If your api cannot be reached it goes out with the next one. Leaving the page sends a last one, tried again only while the browser keeps the page alive
-- a batch that took too long to answer but did arrive can be recorded twice
 - an edit made while a batch is still on its way is lost when you leave the page before it arrives
 - fields in cross-origin iframes are not recorded
 - some harmless labels are blocked because the filter fails closed, for example a label that is just `Code`
