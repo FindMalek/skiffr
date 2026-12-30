@@ -1,6 +1,11 @@
 import { siteKey } from "./detect/ats"
 import { type CollectedField, type FieldMapping, type FillSummary, watchEdits } from "./fill"
-import { type FillErrorCode, LEARNING_BATCHES_MAX, LEARNING_IDLE_MS, LEARNING_RETRY_DELAYS_MS } from "./fill-config"
+import {
+  type FillErrorCode,
+  LEARNING_IDLE_MS,
+  LEARNING_QUIET_BATCHES_MAX,
+  LEARNING_RETRY_DELAYS_MS,
+} from "./fill-config"
 import { buildEvents } from "./learning-events"
 import { type LiveField, liveFields } from "./learning-fields"
 import { type LearningRecordMessage, learningRecordResponseSchema } from "./messages"
@@ -64,10 +69,14 @@ type Active = {
   /** The value each field had in the last batch that was delivered. A follow-up repeats only what changed since. */
   sent: Map<string, string>
   retiring?: Promise<void>
+  /** Fields that left the page could not be sent on their own. */
+  stuck?: boolean
   stops: (() => void)[]
   detach: () => void
   idle?: ReturnType<typeof setTimeout>
   run?: Promise<void>
+  /** A submit, or leaving the page, came while a batch was on its way: what is new goes out right after it. */
+  again?: boolean
   /** Something to learn since the last batch was built. */
   dirty: boolean
   batches: number
@@ -125,8 +134,8 @@ export function createLearningSession({
       : null
   }
 
-  /** "refused": the worker did not answer at all (the tab is not the active one), so nothing was recorded. */
-  async function deliver(message: LearningRecordMessage): Promise<"done" | "refused"> {
+  /** False when the batch was not recorded, as far as this page knows: its values stay unsent, for the next batch. */
+  async function deliver(message: LearningRecordMessage): Promise<boolean> {
     for (let attempt = 0; ; attempt++) {
       let reply: unknown
       try {
@@ -134,12 +143,12 @@ export function createLearningSession({
       } catch {
         reply = null
       }
-      if (reply === undefined) return "refused"
+      if (reply === undefined) return false
       const parsed = learningRecordResponseSchema.safeParse(reply)
-      if (parsed.success && parsed.data.ok) return "done"
+      if (parsed.success && parsed.data.ok) return true
       const retry = !parsed.success || (!parsed.data.ok && RETRY.has(parsed.data.code))
       const delay = retryDelaysMs[attempt]
-      if (!retry || delay === undefined) return "done"
+      if (!retry || delay === undefined) return false
       await new Promise((resolve) => setTimeout(resolve, delay))
     }
   }
@@ -150,21 +159,27 @@ export function createLearningSession({
     if (current === active) current = null
   }
 
+  function forget(active: Active, gone: LiveField[]): void {
+    const ids = new Set(gone.map((entry) => entry.field.id))
+    active.fields = active.fields.filter((field) => !ids.has(field.id))
+    for (const id of ids) {
+      active.baseline.delete(id)
+      active.finals.delete(id)
+      active.mappings.delete(id)
+      active.sent.delete(id)
+      active.moved.delete(id)
+    }
+  }
+
   /** Fields whose control left the page (the next step of a form) go out as a batch of their own, then leave the session. */
   function retire(active: Active): Promise<void> {
     active.retiring ??= (async () => {
       const gone = liveFields(active.roots, active.fields).filter((entry) => entry.gone)
       const built = gone.length > 0 ? build(active, gone) : null
-      if (!built || (await deliver(built.message)) === "refused") return
-      const ids = new Set(gone.map((entry) => entry.field.id))
-      active.fields = active.fields.filter((field) => !ids.has(field.id))
-      for (const id of ids) {
-        active.baseline.delete(id)
-        active.finals.delete(id)
-        active.mappings.delete(id)
-        active.sent.delete(id)
-        active.moved.delete(id)
-      }
+      if (!built) return
+      active.stuck = !(await deliver(built.message))
+      if (active.stuck) return
+      forget(active, gone)
     })().finally(() => {
       active.retiring = undefined
     })
@@ -174,32 +189,47 @@ export function createLearningSession({
   async function sendBatch(active: Active): Promise<void> {
     clearTimeout(active.idle)
     let entries = liveFields(active.roots, active.fields)
-    if (entries.some((entry) => entry.gone)) {
+    // after a failed try the gone fields travel with the rest: waiting for them again could cost the last step its submit
+    if (!active.stuck && entries.some((entry) => entry.gone)) {
       await retire(active)
       entries = liveFields(active.roots, active.fields)
     }
     active.dirty = false
-    const built = build(active, entries)
+    // a batch has a cap: the step on the page goes in first
+    const gone = entries.filter((entry) => entry.gone)
+    const built = build(active, [...entries.filter((entry) => !entry.gone), ...gone])
     if (!built) return end(active)
-    if ((await deliver(built.message)) === "refused") {
+    active.batches++
+    if (!(await deliver(built.message))) {
       active.dirty = true
       return
     }
     for (const [id, value] of built.values) active.sent.set(id, value)
-    active.batches++
-    if (active.batches >= LEARNING_BATCHES_MAX) end(active)
+    forget(active, gone)
+    active.stuck = false
   }
 
   function flush(active: Active): void {
-    if (active.run || (active.batches > 0 && !active.dirty)) return
+    if (active.run) {
+      active.again = true
+      return
+    }
+    if (active.batches > 0 && !active.dirty) return
     active.run = sendBatch(active).finally(() => {
       active.run = undefined
+      if (!active.again) return
+      active.again = false
+      if (current === active) flush(active)
     })
+  }
+
+  function flushQuietly(active: Active): void {
+    if (!active.run && active.batches < LEARNING_QUIET_BATCHES_MAX) flush(active)
   }
 
   function rearm(active: Active): void {
     clearTimeout(active.idle)
-    active.idle = setTimeout(() => flush(active), idleMs)
+    active.idle = setTimeout(() => flushQuietly(active), idleMs)
   }
 
   function watch(active: Active, start: LearningStart): void {
@@ -231,6 +261,7 @@ export function createLearningSession({
     }
     for (const entry of start.mapping) active.mappings.set(entry.id, entry)
     watch(active, start)
+    active.batches = 0
     active.dirty = true
     rearm(active)
   }
@@ -258,7 +289,7 @@ export function createLearningSession({
       if (event.isTrusted && activated()) onSubmitted?.()
     }
     const onHide = () => {
-      if (doc.visibilityState === "hidden") flush(active)
+      if (doc.visibilityState === "hidden") flushQuietly(active)
     }
     const onLeave = () => flush(active)
     doc.addEventListener("submit", onSubmit, true)

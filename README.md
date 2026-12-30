@@ -96,7 +96,7 @@ flowchart LR
 Learning from your edits closes this loop: the edit is logged as a correction and the better answer is used first next time. Limits of the learning step today:
 
 - It only records after a skiffr fill, and fields that already had a value at fill time are not recorded.
-- It sends when you submit the form, when you leave the page or the tab goes to the background, or after 5 minutes without an edit, at most 3 batches per session. A hidden tab cannot send, so closing a background tab or quitting the browser loses that batch.
+- It sends when you submit the form, when you leave the page or the tab goes to the background, or after 5 minutes without an edit. After 3 batches since the last fill only a submit or leaving the page sends another. If your api cannot be reached a batch goes out with the next one, and leaving the page is the last try.
 - Forms with more than 60 learnable fields only record the first 60.
 - Sensitive fields and values are filtered in the content script and again in the worker, so they never reach your api.
 - Cross-origin iframes are not recorded yet.

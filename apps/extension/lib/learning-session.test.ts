@@ -47,7 +47,9 @@ async function setup(
     onSubmitted: options.onSubmitted,
     ...("activated" in options ? { activated: options.activated } : { activated: () => true }),
   })
-  session.begin({ root: document, fields, mapping, summary })
+  const refill = (filled = summary.fields) =>
+    session.begin({ root: document, fields, mapping, summary: { ...summary, fields: filled } })
+  refill()
   const fire = (target: EventTarget, type: string, trustedEvent = true) => {
     const event = new (window as never as { Event: typeof Event }).Event(type, { bubbles: true })
     target.dispatchEvent(trustedEvent ? trusted(event) : event)
@@ -61,6 +63,7 @@ async function setup(
   }
   return {
     session,
+    refill,
     sent,
     type,
     $,
@@ -213,7 +216,7 @@ describe("learning session", () => {
     expect(sent).toHaveLength(3)
   })
 
-  test("a batch the worker would not take (tab not active) stays open and goes out later with the new edits", async () => {
+  test("a batch the worker would not take stays open and goes out later with the new edits", async () => {
     const { sent, type, submit, window, fire } = await setup((attempt) => (attempt === 1 ? undefined : { ok: true }))
     fire(window, "pagehide")
     expect(sent).toHaveLength(1)
@@ -265,11 +268,125 @@ describe("learning session", () => {
     expect(byLabel(sent[1], "City")).toMatchObject({ filledValue: "Lisbon", finalValue: "Lisbon fixed" })
   })
 
-  test("follow-ups stop after a few batches", async () => {
-    const { sent, type, submit } = await setup()
-    for (let i = 0; i < 6; i++) {
+  test("tab switches stop sending after a few batches, a submit is still heard and sends what is new", async () => {
+    let submitted = 0
+    const { sent, type, submit, fire, document } = await setup(undefined, { onSubmitted: () => submitted++ })
+    let state = "visible"
+    Object.defineProperty(document, "visibilityState", { get: () => state })
+    for (let i = 0; i < 5; i++) {
+      type("#city", `City ${i}`)
+      state = "hidden"
+      fire(document, "visibilitychange")
+      await Bun.sleep(5)
+      state = "visible"
+    }
+    expect(sent).toHaveLength(3)
+    submit()
+    await Bun.sleep(5)
+    expect(byLabel(sent[3], "City")?.finalValue).toBe("City 4")
+    type("#city", "City fixed")
+    submit()
+    expect(byLabel(sent[4], "City")?.finalValue).toBe("City fixed")
+    expect(submitted).toBe(2)
+  })
+
+  test("after the cap a quiet spell sends nothing, leaving the page does", async () => {
+    const { sent, type, submit, fire, window } = await setup(undefined, { idleMs: 20 })
+    for (let i = 0; i < 3; i++) {
       type("#city", `City ${i}`)
       submit()
+      await Bun.sleep(5)
+    }
+    type("#city", "Porto")
+    await Bun.sleep(50)
+    expect(sent).toHaveLength(3)
+    fire(window, "pagehide")
+    expect(byLabel(sent[3], "City")?.finalValue).toBe("Porto")
+  })
+
+  test("a new fill on the same page starts the cap again", async () => {
+    const { sent, type, submit, refill } = await setup(undefined, { idleMs: 20 })
+    for (let i = 0; i < 3; i++) {
+      type("#city", `City ${i}`)
+      submit()
+      await Bun.sleep(5)
+    }
+    refill()
+    type("#city", "Porto")
+    await Bun.sleep(50)
+    expect(byLabel(sent[3], "City")?.finalValue).toBe("Porto")
+  })
+
+  test("a batch given up while the api is down goes out with the next one", async () => {
+    const down = { ok: false, code: "unreachable" }
+    const { sent, type, submit } = await setup((attempt) => (attempt <= 3 ? down : { ok: true }))
+    type("#city", "Porto")
+    submit()
+    await Bun.sleep(30)
+    expect(sent).toHaveLength(3)
+    submit()
+    expect(byLabel(sent[3], "City")?.finalValue).toBe("Porto")
+  })
+
+  test("a value changed and submitted while a batch is on its way goes out after it", async () => {
+    let arrive = (_: unknown) => {}
+    const slow = new Promise((resolve) => (arrive = resolve))
+    const { sent, type, submit } = await setup((attempt) => (attempt === 1 ? slow : { ok: true }))
+    submit()
+    type("#city", "Porto")
+    submit()
+    expect(sent).toHaveLength(1)
+    arrive({ ok: true })
+    await Bun.sleep(5)
+    expect(sent).toHaveLength(2)
+    expect(byLabel(sent[1], "City")?.finalValue).toBe("Porto")
+  })
+
+  test("a first step that could not be sent does not hold back the last one on submit", async () => {
+    const down = { ok: false, code: "unreachable" }
+    const { sent, type, submit, refill, $ } = await setup((attempt) => (attempt <= 3 ? down : new Promise(() => {})))
+    type("#city", "Porto")
+    $("#city").remove()
+    refill([])
+    await Bun.sleep(30)
+    expect(sent).toHaveLength(3)
+    type("#why", "My final answer")
+    submit()
+    await Bun.sleep(5)
+    expect(sent).toHaveLength(4)
+    expect(byLabel(sent[3], "Why us")?.finalValue).toBe("My final answer")
+    expect(byLabel(sent[3], "City")?.finalValue).toBe("Porto")
+  })
+
+  test("a long first step that could not be sent takes no room from the last one, and is sent once", async () => {
+    const down = { ok: false, code: "unreachable" }
+    const inputs = (from: number, to: number) =>
+      Array.from(
+        { length: to - from },
+        (_, i) => `<label for="q${from + i}">Question ${from + i}</label><input id="q${from + i}">`,
+      )
+    const html = `<form id="app"><label for="first">First name</label><input id="first"><label for="city">City</label>
+      <input id="city"><div id="one">${inputs(0, 40).join("")}</div><div id="two">${inputs(40, 70).join("")}</div></form>`
+    const { sent, type, submit, refill, $ } = await setup((attempt) => (attempt <= 3 ? down : { ok: true }), { html })
+    $("#one").remove()
+    refill([])
+    await Bun.sleep(30)
+    type("#q69", "Last answer")
+    submit()
+    await Bun.sleep(5)
+    expect(byLabel(sent[3], "Question 69")?.finalValue).toBe("Last answer")
+    expect(byLabel(sent[3], "Question 0")).toBeDefined()
+    type("#q69", "Better answer")
+    submit()
+    expect(byLabel(sent[4], "Question 69")?.finalValue).toBe("Better answer")
+    expect(byLabel(sent[4], "Question 0")).toBeUndefined()
+  })
+
+  test("tab switches while the api is down stop after a few batches too", async () => {
+    const { sent, fire, document } = await setup(() => ({ ok: false, code: "unreachable" }), { retryDelaysMs: [] })
+    Object.defineProperty(document, "visibilityState", { get: () => "hidden" })
+    for (let i = 0; i < 5; i++) {
+      fire(document, "visibilitychange")
       await Bun.sleep(5)
     }
     expect(sent).toHaveLength(3)
