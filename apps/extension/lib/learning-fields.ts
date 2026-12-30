@@ -17,7 +17,7 @@ export type LiveField = {
   blank: boolean
 }
 
-function masked(el: HTMLElement): boolean {
+export function masked(el: HTMLElement): boolean {
   try {
     return MASKED.test(
       el.ownerDocument.defaultView?.getComputedStyle(el).getPropertyValue("-webkit-text-security") ?? "",
@@ -59,4 +59,15 @@ export function liveFields(roots: ParentNode[], snapshot: CollectedField[]): Liv
       blank: changed || searchy || masked(now.el),
     }
   })
+}
+
+/** The fields of a form the person has left: whatever the page shows now belongs to another form, so no value on it is read. */
+export function leftFields(roots: ParentNode[], snapshot: CollectedField[]): LiveField[] {
+  return liveFields(roots, snapshot).map((entry, i) => ({
+    field: snapshot[i] ?? entry.field,
+    value: "",
+    replaced: false,
+    gone: true,
+    blank: !entry.replaced && entry.blank,
+  }))
 }

@@ -64,6 +64,8 @@ export type SiteEvent = {
   source: "profile" | "answer" | "ai" | "site"
   /** The saved answer whose value is what the field was filled with, when there is one. */
   answerId?: string
+  /** What an earlier batch of the same fill said about this field: it was counted then. */
+  prior?: "accepted" | "corrected" | "cleared"
 }
 
 /**
@@ -82,12 +84,14 @@ export function applyEvents(
   let accepted = 0
   for (const e of events) {
     const old = fieldMap[e.fieldKey] ?? previous[e.fieldKey]
+    const use = e.prior ? 0 : 1
+    const correction = e.prior && e.prior !== "accepted" ? 0 : 1
     if (e.outcome === "cleared") {
       if (old) {
         fieldMap[e.fieldKey] = {
           ...old,
-          timesUsed: old.timesUsed + 1,
-          timesCorrected: old.timesCorrected + 1,
+          timesUsed: old.timesUsed + use,
+          timesCorrected: old.timesCorrected + correction,
           timesCleared: old.timesCleared + 1,
         }
       }
@@ -110,8 +114,8 @@ export function applyEvents(
       kind,
       source: same ? same.source : fromAnswer ? "answer" : fromProfile ? "profile" : "literal",
       savedAt: same ? same.savedAt : now.toISOString(),
-      timesUsed: (old?.timesUsed ?? 0) + (e.outcome === "accepted" || old?.value === e.filled ? 1 : 0),
-      timesCorrected: (old?.timesCorrected ?? 0) + (e.outcome === "corrected" ? 1 : 0),
+      timesUsed: (old?.timesUsed ?? 0) + (e.outcome === "accepted" || old?.value === e.filled ? use : 0),
+      timesCorrected: (old?.timesCorrected ?? 0) + (e.outcome === "corrected" ? correction : 0),
       timesCleared: 0,
     }
     const answerId = same ? same.answerId : fromAnswer ? e.answerId : undefined

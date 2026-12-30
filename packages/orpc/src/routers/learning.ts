@@ -54,6 +54,7 @@ import {
   usableValue,
 } from "../lib/learning"
 import { mine, orNotFound } from "../lib/owned"
+import { lockApplications } from "../lib/save-application"
 import { flaggedKeys, verdictKey } from "../lib/sensitive-verdicts"
 import {
   applyEvents,
@@ -175,8 +176,10 @@ async function saveSiteProfile(
     outcome: SiteEvent["outcome"]
     normalizedLabel: string
     fieldKey: string
+    prior?: SiteEvent["outcome"]
   }[],
   now: Date,
+  counted: boolean,
 ): Promise<SiteProfileStatus> {
   return withSiteLock(tx, userId, async () => {
     const signature = formSignature(keys)
@@ -221,11 +224,12 @@ async function saveSiteProfile(
       filled: e.filled,
       final: e.final,
       source: e.event.source,
+      prior: e.prior,
       answerId: globals.find((g) => g.normalizedLabel === e.normalizedLabel && g.value === e.final)?.id,
     }))
     const { fieldMap, accepted } = applyEvents(existing?.fieldMap ?? {}, siteEvents, now, previous)
     if (!existing && Object.keys(fieldMap).length === 0) return { status: "skipped", reason: "no_learnable_fields" }
-    const used = accepted > 0 ? 1 : 0
+    const used = accepted > 0 && !counted ? 1 : 0
     const [saved] = await tx
       .insert(siteProfile)
       .values({
@@ -457,7 +461,12 @@ export const learningRouter = {
       const learned = await guardLearningDb("record", () =>
         context.db.transaction(async (tx) => {
           if (input.batchId) {
-            const hash = payloadHash([input.siteKey, input.applicationId ?? null, input.events])
+            const hash = payloadHash([
+              input.siteKey,
+              input.applicationId ?? null,
+              input.events,
+              ...(input.fillId ? [input.fillId] : []),
+            ])
             const [fresh] = await tx
               .insert(recordBatch)
               .values({ userId, batchId: input.batchId, payloadHash: hash })
@@ -482,33 +491,80 @@ export const learningRouter = {
             }
           }
 
+          // a save must not run between reading the fill and writing it: its answers would miss the application
+          if (input.fillId) await lockApplications(tx, userId)
+          const earlier = input.fillId
+            ? await tx
+                .select({
+                  fieldId: fieldEvent.fieldId,
+                  applicationId: fieldEvent.applicationId,
+                  finalValue: fieldEvent.finalValue,
+                  outcome: fieldEvent.outcome,
+                })
+                .from(fieldEvent)
+                .where(and(eq(fieldEvent.userId, userId), eq(fieldEvent.fillId, input.fillId)))
+            : []
+          const asked = new Set(input.events.map((event) => event.fieldId))
+          const named = new Set<string>()
+          const fresh = events.flatMap((e) => {
+            const { fieldId } = e.event
+            const known = input.fillId && fieldId && !named.has(fieldId) ? fieldId : null
+            if (known) named.add(known)
+            const old = earlier.find((row) => row.fieldId !== null && row.fieldId === known)
+            return old?.outcome === e.outcome && old.finalValue === e.final
+              ? []
+              : [{ ...e, fieldId: known, prior: old?.outcome }]
+          })
+          const applicationId = input.applicationId ?? earlier.find((row) => row.applicationId)?.applicationId ?? null
+
           // New questions beyond the answer bank's cap are left out; their events, the updates to existing answers and the site profile still go in.
-          const learnable = (e: (typeof events)[number]) =>
+          const learnable = (e: (typeof fresh)[number]) =>
             e.outcome === "corrected" && e.final.length <= LEARNING_AUTOFILL_VALUE_MAX
           const full = await labelsWithoutRoom(
             tx,
             userId,
-            events.filter(learnable).map((e) => e.normalizedLabel),
+            fresh.filter(learnable).map((e) => e.normalizedLabel),
           )
-          await tx.insert(fieldEvent).values(
-            events.map((e) => ({
-              userId,
-              applicationId: input.applicationId ?? null,
-              siteKey: input.siteKey,
-              fingerprint: e.fingerprint,
-              normalizedLabel: e.normalizedLabel,
-              rawLabel: e.event.label,
-              fieldType: (e.event.type ?? "").toLowerCase(),
-              filledValue: e.filled,
-              finalValue: e.final,
-              source: e.event.source,
-              outcome: e.outcome,
-            })),
-          )
+          const rows = fresh.map((e) => ({
+            userId,
+            applicationId,
+            fillId: input.fillId ?? null,
+            fieldId: e.fieldId,
+            siteKey: input.siteKey,
+            fingerprint: e.fingerprint,
+            normalizedLabel: e.normalizedLabel,
+            rawLabel: e.event.label,
+            fieldType: (e.event.type ?? "").toLowerCase(),
+            filledValue: e.filled,
+            finalValue: e.final,
+            source: e.event.source,
+            outcome: e.outcome,
+          }))
+          if (rows.length > 0) {
+            await tx
+              .insert(fieldEvent)
+              .values(rows)
+              .onConflictDoUpdate({
+                target: [fieldEvent.userId, fieldEvent.fillId, fieldEvent.fieldId],
+                set: {
+                  applicationId: sql`excluded.application_id`,
+                  rawLabel: sql`excluded.raw_label`,
+                  normalizedLabel: sql`excluded.normalized_label`,
+                  fingerprint: sql`excluded.fingerprint`,
+                  fieldType: sql`excluded.field_type`,
+                  filledValue: sql`excluded.filled_value`,
+                  finalValue: sql`excluded.final_value`,
+                  source: sql`excluded.source`,
+                  outcome: sql`excluded.outcome`,
+                },
+              })
+          }
 
           const touched: { id: string; normalizedLabel: string }[] = []
           let skippedAnswers = 0
-          for (const e of events) {
+          for (const e of fresh) {
+            const use = e.prior ? 0 : 1
+            const correction = e.prior && e.prior !== "accepted" ? 0 : 1
             const sameValue = and(
               eq(answer.userId, userId),
               eq(answer.normalizedLabel, e.normalizedLabel),
@@ -517,14 +573,14 @@ export const learningRouter = {
             if (e.outcome === "accepted") {
               await tx
                 .update(answer)
-                .set({ timesUsed: sql`${answer.timesUsed} + 1`, timesCleared: 0, updatedAt: now })
+                .set({ timesUsed: sql`${answer.timesUsed} + ${use}`, timesCleared: 0, updatedAt: now })
                 .where(sameValue)
             } else if (e.outcome === "cleared") {
               await tx
                 .update(answer)
                 .set({
-                  timesUsed: sql`${answer.timesUsed} + 1`,
-                  timesCorrected: sql`${answer.timesCorrected} + 1`,
+                  timesUsed: sql`${answer.timesUsed} + ${use}`,
+                  timesCorrected: sql`${answer.timesCorrected} + ${correction}`,
                   timesCleared: sql`${answer.timesCleared} + 1`,
                   lastCorrectedAt: now,
                   updatedAt: now,
@@ -564,8 +620,8 @@ export const learningRouter = {
                     value: e.final,
                     source: "autofill",
                     fingerprint: e.fingerprint,
-                    timesUsed: sql`${answer.timesUsed} + case when ${answer.value} = ${e.filled} then 1 else 0 end`,
-                    timesCorrected: sql`${answer.timesCorrected} + 1`,
+                    timesUsed: sql`${answer.timesUsed} + case when ${answer.value} = ${e.filled} then ${use}::int else 0 end`,
+                    timesCorrected: sql`${answer.timesCorrected} + ${correction}`,
                     timesCleared: 0,
                     lastCorrectedAt: now,
                     updatedAt: now,
@@ -575,7 +631,15 @@ export const learningRouter = {
               if (row) touched.push({ id: row.id, normalizedLabel: e.normalizedLabel })
             }
           }
-          const siteProfileStatus = await saveSiteProfile(tx, userId, input.siteKey, formKeys, events, now)
+          const siteProfileStatus = await saveSiteProfile(
+            tx,
+            userId,
+            input.siteKey,
+            formKeys,
+            fresh,
+            now,
+            earlier.some((row) => row.fieldId !== null && asked.has(row.fieldId)),
+          )
           const response = {
             ...result,
             siteProfile: siteProfileStatus,

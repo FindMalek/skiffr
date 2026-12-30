@@ -22,6 +22,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   vector,
 } from "drizzle-orm/pg-core"
@@ -156,12 +157,15 @@ export const fieldEvent = pgTable(
     finalValue: text("final_value").notNull(),
     source: fieldEventSource("source").notNull(),
     outcome: fieldEventOutcome("outcome").notNull(),
+    fillId: uuid("fill_id"),
+    fieldId: text("field_id"),
     createdAt: createdAt(),
   },
   (t) => [
     index("field_event_user_label_idx").on(t.userId, t.normalizedLabel, t.createdAt.desc()),
     index("field_event_user_created_idx").on(t.userId, t.createdAt),
     index("field_event_application_idx").on(t.applicationId),
+    uniqueIndex("field_event_fill_field_idx").on(t.userId, t.fillId, t.fieldId),
   ],
 )
 

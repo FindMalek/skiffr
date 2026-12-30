@@ -71,6 +71,7 @@ export function buildEvents(
       filledValue: eventValue(field, filled),
       finalValue: eventValue(field, final),
       source: sourceOf(mapping),
+      fieldId: field.id,
     })
     if (parsed.success) events.push(parsed.data)
     if (events.length >= LEARNING_FIELDS_MAX) break

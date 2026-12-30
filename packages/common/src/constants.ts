@@ -68,6 +68,7 @@ export const ANSWER_STATUSES = ["learned", "confirmed", "rejected"] as const
 export const FIELD_EVENT_SOURCES = ["profile", "answer", "ai", "site"] as const
 export const FIELD_EVENT_OUTCOMES = ["accepted", "corrected", "cleared"] as const
 export const LEARNING_FIELDS_MAX = 60
+export const LEARNING_FIELD_ID_MAX = 100
 export const LEARNING_REQUEST_CHARS_MAX = 100_000
 export const LEARNING_VALUE_MAX = 2_000
 export const SITE_KEY_MAX = 200
