@@ -73,14 +73,14 @@ Each filled field is logged as an event: raw label, the value that was filled an
 After a skiffr fill the extension watches the form. It sends one batch of events (corrected, cleared, left as filled) to your api through the background worker:
 
 - when you submit the form, when you leave the page or the tab goes to the background, or after 5 minutes without an edit
-- at most 3 batches per session, a later one only carries what changed
+- a later batch only carries what changed, and after 3 batches since the last fill only a submit or leaving the page sends another
 - sensitive fields and values are filtered in the content script, again in the worker and again in the api (by label, answers and autocomplete hint), so they are never kept. What the content script does not know, the api does, see [sensitive fields](/docs/sensitive-fields)
 
 Limits today:
 
 - only after a skiffr fill, and fields that already had a value at fill time are not recorded
 - forms with more than 60 learnable fields only record the first 60
-- a hidden tab cannot send, so closing a background tab or quitting the browser loses that batch
-- the session ends after delivery of the last batch, later edits are not recorded
+- a batch is tried 3 times. If your api cannot be reached it goes out with the next one. Leaving the page is the last try, and it is made once
+- an edit made while a batch is still on its way is lost when you leave the page before it arrives
 - fields in cross-origin iframes are not recorded
 - some harmless labels are blocked because the filter fails closed, for example a label that is just `Code`

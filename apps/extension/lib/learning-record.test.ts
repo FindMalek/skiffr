@@ -78,13 +78,19 @@ test("a wrong sender gets no answer and nothing reaches the api", () => {
   const { handler, recorded } = setup()
   const bad: FillSender[] = [
     sender({ id: "other" }),
-    sender({ tab: { id: 1, active: false } }),
+    sender({ tab: undefined }),
     sender({ url: "chrome-extension://ext/options.html" }),
     sender({ documentLifecycle: "prerender" }),
     sender({ frameId: undefined }),
   ]
   for (const from of bad) expect(handler.handle(message(), from)).toBeUndefined()
   expect(recorded).toEqual([])
+})
+
+test("a batch from a tab the person just left is recorded: it is sent while the tab goes to the background", async () => {
+  const { handler, recorded } = setup()
+  expect(await handler.handle(message(), sender({ tab: { id: 1, active: false } }))).toEqual({ ok: true })
+  expect(recorded).toHaveLength(1)
 })
 
 test("a site key that is not the sender's site, or a message past the caps, is invalid", async () => {

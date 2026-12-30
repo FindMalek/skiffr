@@ -2,7 +2,7 @@ import { recordInputSchema } from "@skiffr/common"
 import { siteKey } from "./detect/ats"
 import { createRateLimiter } from "./detect/rate-limit"
 import { RECORD_LIMIT, RECORD_TIMEOUT_MS } from "./fill-config"
-import { type FillRequestDeps, type FillSender, isActiveContentSender } from "./fill-request"
+import { type FillRequestDeps, type FillSender, isContentSender } from "./fill-request"
 import { type ApiCall, classify } from "./fill-service"
 import { recordable } from "./learning-events"
 import { type LearningRecordResponse, learningRecordMessageSchema } from "./messages"
@@ -12,7 +12,7 @@ export type LearningRecordDeps = Pick<FillRequestDeps, "extensionId" | "extensio
 }
 
 export type LearningRecordHandler = {
-  /** Undefined when the message is not a learning record or does not come from a content script of the active tab. */
+  /** Undefined when the message is not a learning record or does not come from a content script. */
   handle: (message: unknown, sender: FillSender) => Promise<LearningRecordResponse> | undefined
   forgetTab: (tabId: number) => void
 }
@@ -22,8 +22,8 @@ export function isLearningRecordMessage(message: unknown): boolean {
 }
 
 /**
- * Same door as a fill request: a content script of the active tab, in the top frame or a trusted child frame, for its
- * own site. One batch per tab at a time, and a cap per minute. Closing the tab does not stop a batch on its way: it is
+ * A content script, in the top frame or a trusted child frame, for its own site. Its tab may be in the background: a
+ * batch is sent the moment the person switches to another tab, when Chrome already calls this one inactive. One batch per tab at a time, and a cap per minute. Closing the tab does not stop a batch on its way: it is
  * sent while the page goes away, and the timeout bounds it. The answer is ok or a failure class, never an error text.
  */
 export function createLearningRecordHandler(deps: LearningRecordDeps): LearningRecordHandler {
@@ -61,7 +61,7 @@ export function createLearningRecordHandler(deps: LearningRecordDeps): LearningR
   return {
     handle(message, sender) {
       if (!isLearningRecordMessage(message)) return undefined
-      if (!isActiveContentSender(sender, deps.extensionId, deps.extensionUrl)) return undefined
+      if (!isContentSender(sender, deps.extensionId, deps.extensionUrl)) return undefined
       return respond(message, sender.tab?.id as number, sender)
     },
     forgetTab: (tabId) => {

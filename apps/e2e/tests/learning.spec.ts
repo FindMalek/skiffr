@@ -451,3 +451,36 @@ test("a multi step form: step one is sent when step two is filled, step two on s
     finalValue: "Porto",
   })
 })
+
+test("switching to another tab after a fill records the answers", async ({
+  context,
+  serviceWorker,
+  fixtureServer,
+  mockApi,
+}) => {
+  await connect(serviceWorker, mockApi)
+  const { page, toast } = await openApplication(context, fixtureServer.origin)
+  await toast.click("yes")
+  await toast.waitFor((s) => s.title !== null && FILLED.test(s.title))
+  await page.locator(FIELDS.phone).fill("+351 000 111 222")
+
+  // playwright keeps every page visible, so the event is made by hand in the world of the content script
+  const devtools = await context.newCDPSession(page)
+  const worlds: { id: number; origin: string }[] = []
+  devtools.on("Runtime.executionContextCreated", ({ context: world }) => worlds.push(world))
+  await devtools.send("Runtime.enable")
+  const world = worlds.find(({ origin }) => origin.startsWith("chrome-extension://"))
+  const activeTab = () =>
+    serviceWorker.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id)
+  const formTab = await activeTab()
+  await context.newPage()
+  await expect.poll(activeTab).not.toBe(formTab)
+  await devtools.send("Runtime.evaluate", {
+    contextId: world?.id,
+    expression: `Object.defineProperty(document, "visibilityState", { get: () => "hidden", configurable: true })
+      document.dispatchEvent(new Event("visibilitychange"))`,
+  })
+
+  await expect.poll(() => mockApi.records.length).toBe(1)
+  expect(eventFor(mockApi.records[0], "Phone")?.finalValue).toBe("+351 000 111 222")
+})

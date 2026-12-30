@@ -30,8 +30,8 @@ export const NEXT_OFFER_MAX_MS = 600_000
 export const NEXT_TOAST_MS = 30_000
 /** A fill session with no edit for this long is sent as it stands. */
 export const LEARNING_IDLE_MS = 300_000
-/** A session sends at most this many batches: a first one, then follow-ups for edits made since. */
-export const LEARNING_BATCHES_MAX = 3
+/** After this many batches since the last fill, tab switches and quiet spells send no more: only a submit or leaving the page does. */
+export const LEARNING_QUIET_BATCHES_MAX = 3
 /** Pauses before each resend of a batch that failed for a reason worth repeating. */
 export const LEARNING_RETRY_DELAYS_MS = [2_000, 10_000] as const
 /** How long a content script waits for the worker before it gives up on a fill. */

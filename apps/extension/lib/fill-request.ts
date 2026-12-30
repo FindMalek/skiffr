@@ -29,17 +29,21 @@ export type FillRequestHandler = {
   forgetTab: (tabId: number) => void
 }
 
-/** Whether a message comes from a content script of the tab the person is looking at: never another extension, an extension page, a hidden tab or a document that is not live. */
-export function isActiveContentSender(sender: FillSender, extensionId: string, extensionUrl: string): boolean {
+/** Whether a message comes from a content script: never another extension, an extension page or a document that is not live. */
+export function isContentSender(sender: FillSender, extensionId: string, extensionUrl: string): boolean {
   return !(
     sender.id !== extensionId ||
     sender.tab?.id === undefined ||
-    sender.tab.active !== true ||
     sender.frameId === undefined ||
     !sender.url ||
     sender.url.startsWith(extensionUrl) ||
     (sender.documentLifecycle && sender.documentLifecycle !== "active")
   )
+}
+
+/** The same, and from the tab the person is looking at. */
+export function isActiveContentSender(sender: FillSender, extensionId: string, extensionUrl: string): boolean {
+  return sender.tab?.active === true && isContentSender(sender, extensionId, extensionUrl)
 }
 
 export function isFillRequestMessage(message: unknown): boolean {
