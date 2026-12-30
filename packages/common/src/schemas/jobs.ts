@@ -1,6 +1,8 @@
 import { z } from "zod"
 import {
   APPLICATION_STATUSES,
+  FIELD_EVENT_OUTCOMES,
+  FIELD_EVENT_SOURCES,
   JOB_BULK_MAX,
   JOB_SEARCH_MAX,
   JOB_SETTABLE_STATUSES,
@@ -134,6 +136,27 @@ export const applicationUpdateSchema = z.object({
 
 export const applicationListSchema = pageSchema.extend({ status: applicationStatusSchema.optional() }).prefault({})
 
+export const filledFieldSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  filledValue: z.string(),
+  finalValue: z.string(),
+  source: z.enum(FIELD_EVENT_SOURCES),
+  /** Null when only the start was recorded, so nobody can tell whether the rest was changed. */
+  outcome: z.enum(FIELD_EVENT_OUTCOMES).nullable(),
+})
+
+export const filledFormSchema = z.object({
+  id: z.string(),
+  siteKey: z.string(),
+  filledAt: z.date(),
+  fields: z.array(filledFieldSchema),
+  /** Fields left out because the question or the value is private. */
+  hidden: z.number(),
+})
+
+export const filledFormsSchema = z.object({ forms: z.array(filledFormSchema), total: z.number(), capped: z.boolean() })
+
 export const jobSourceSchema = z.object({
   id: z.string(),
   url: z.string(),
@@ -171,4 +194,7 @@ export const jobSourceRunSchema = z.object({
 export type Job = z.infer<typeof jobSchema>
 export type JobCounts = z.infer<typeof jobCountsSchema>
 export type Application = z.infer<typeof applicationSchema>
+export type FilledField = z.infer<typeof filledFieldSchema>
+export type FilledForm = z.infer<typeof filledFormSchema>
+export type FilledForms = z.infer<typeof filledFormsSchema>
 export type JobSource = z.infer<typeof jobSourceSchema>

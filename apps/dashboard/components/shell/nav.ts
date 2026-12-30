@@ -1,13 +1,22 @@
-import { BarChart3Icon, HouseIcon, InboxIcon, ListChecksIcon, SettingsIcon, UsersIcon } from "lucide-react"
+import {
+  BarChart3Icon,
+  BriefcaseIcon,
+  HouseIcon,
+  InboxIcon,
+  ListChecksIcon,
+  SettingsIcon,
+  UsersIcon,
+} from "lucide-react"
 import type { Route } from "next"
 import { settingsEntryFor } from "@/components/settings/settings-routes"
 
-export type NavItem = { href: Route; label: string; icon: typeof HouseIcon }
+export type NavItem = { href: Route; label: string; icon: typeof HouseIcon; inMore?: boolean }
 
 /** DESIGN.md section 3: the loop first, then settings (one entry, sub-navigation inside), then admin. */
 export const PRIMARY_NAV: NavItem[] = [
   { href: "/", label: "Today", icon: HouseIcon },
   { href: "/queue", label: "Queue", icon: InboxIcon },
+  { href: "/applications", label: "Applications", icon: BriefcaseIcon, inMore: true },
   { href: "/answers", label: "Answers", icon: ListChecksIcon },
   { href: "/stats", label: "Stats", icon: BarChart3Icon },
 ]
@@ -24,7 +33,9 @@ export function isNavActive(item: NavItem, pathname: string): boolean {
   return owns(item.href, pathname)
 }
 
-/** The More sheet holds what the tab bar has no room for, so it is the current place on settings and admin pages. */
+/** The More sheet holds what the tab bar has no room for, so it is the current place on those pages. */
 export function isMoreActive(pathname: string): boolean {
-  return isNavActive(SETTINGS_NAV, pathname) || ADMIN_NAV.some((item) => isNavActive(item, pathname))
+  return [SETTINGS_NAV, ...ADMIN_NAV, ...PRIMARY_NAV.filter((item) => item.inMore)].some((item) =>
+    isNavActive(item, pathname),
+  )
 }

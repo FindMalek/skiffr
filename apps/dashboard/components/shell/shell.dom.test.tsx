@@ -147,6 +147,7 @@ test("the tab bar marks the current tab, and More opens the one sheet that holds
   await wait(50)
   const links = [...(dialog()?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"))
   expect(links).toContain("/settings/appearance")
+  expect(links).toContain("/applications")
   expect(links).not.toContain("/users")
 })
 

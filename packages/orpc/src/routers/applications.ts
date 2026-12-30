@@ -4,11 +4,14 @@ import {
   applicationListSchema,
   applicationSchema,
   applicationUpdateSchema,
+  filledFormsSchema,
   okSchema,
+  pageInputSchema,
 } from "@skiffr/common/schemas"
 import { application, job } from "@skiffr/db"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
+import { filledForms } from "../lib/filled-forms"
 import { mine, orNotFound } from "../lib/owned"
 import { protectedProcedure } from "../procedures"
 
@@ -41,6 +44,17 @@ export const applicationsRouter = {
         .limit(input.limit)
         .offset(input.offset),
     ),
+
+  filledForms: protectedProcedure
+    .route({
+      method: "GET",
+      path: "/applications/filled-forms",
+      summary: "The forms skiffr filled, newest first, with what was left in each field. Not proof that one was sent",
+      tags: ["applications"],
+    })
+    .input(pageInputSchema)
+    .output(filledFormsSchema)
+    .handler(({ context, input }) => filledForms(context.db, context.user.id, context.now(), input)),
 
   create: protectedProcedure
     .route({
