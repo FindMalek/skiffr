@@ -1,7 +1,7 @@
 "use client"
 
-import { SHORT_TEXT_MAX, URL_MAX } from "@skiffr/common/constants"
-import { type ApplicationSave, applicationSaveSchema, type FilledForm, jobClashSchema } from "@skiffr/common/schemas"
+import { JOB_SEARCH_MAX, SHORT_TEXT_MAX, URL_MAX } from "@skiffr/common/constants"
+import { type FilledForm, jobClashSchema, savedJobSchema } from "@skiffr/common/schemas"
 import { errorMessage } from "@skiffr/orpc/errors"
 import { orpc } from "@skiffr/orpc/react"
 import { Button } from "@skiffr/ui/components/button"
@@ -16,28 +16,40 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@skiffr/ui/components/field"
 import { Input } from "@skiffr/ui/components/input"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type FormEvent, useDeferredValue, useState } from "react"
+import { type ChangeEvent, type FocusEvent, type FormEvent, useDeferredValue, useState } from "react"
 import { toast } from "sonner"
+import { FieldMessage, SubmitButton, toSubmit } from "@/components/auth-fields"
 import { employerOf } from "@/lib/filled-forms"
 import { jobName } from "@/lib/queue"
 
 const MATCHES = 5
 
-export function SaveFormDialog({ form, onClose }: { form: FilledForm | null; onClose: () => void }) {
+type JobField = "company" | "title" | "url"
+type Values = Record<JobField, string>
+const FIELDS: readonly JobField[] = ["company", "title", "url"]
+const PROBLEM: Record<JobField, string> = {
+  company: "Enter the company.",
+  title: "Enter the role.",
+  url: "Enter the full public link, like https://example.com/jobs/1, or leave it empty.",
+}
+
+const parse = ({ title, company, url }: Values) =>
+  savedJobSchema.safeParse({ title, company, ...(url.trim() ? { url } : {}) })
+
+/** `onClose` names the form, so a save that ends late can't close the dialog of another one. */
+export function SaveFormDialog({ form, onClose }: { form: FilledForm | null; onClose: (form: FilledForm) => void }) {
   return (
-    <Dialog open={form !== null} onOpenChange={(open) => !open && onClose()}>
-      {form && <SaveForm key={form.id} form={form} onClose={onClose} />}
+    <Dialog open={form !== null} onOpenChange={(open) => !open && form && onClose(form)}>
+      {form && <SaveForm key={form.id} form={form} onClose={() => onClose(form)} />}
     </Dialog>
   )
 }
 
 function SaveForm({ form, onClose }: { form: FilledForm; onClose: () => void }) {
   const queryClient = useQueryClient()
-  const [title, setTitle] = useState("")
-  const [company, setCompany] = useState(employerOf(form.siteKey) ?? "")
-  const [url, setUrl] = useState("")
-  const [problem, setProblem] = useState<string | null>(null)
-  const search = useDeferredValue(company.trim())
+  const [values, setValues] = useState<Values>({ company: employerOf(form.siteKey) ?? "", title: "", url: "" })
+  const [errors, setErrors] = useState<Partial<Values>>({})
+  const search = useDeferredValue(values.company.trim().slice(0, JOB_SEARCH_MAX))
   const known = useQuery({
     ...orpc.jobs.list.queryOptions({ input: { q: search, limit: MATCHES } }),
     enabled: search.length > 1,
@@ -54,24 +66,40 @@ function SaveForm({ form, onClose }: { form: FilledForm; onClose: () => void }) 
     },
   })
 
-  const send = (input: unknown) => {
-    const parsed = applicationSaveSchema.safeParse(input)
-    if (!parsed.success) return setProblem("Check the role, the company and the link.")
-    setProblem(null)
-    save.mutate(parsed.data satisfies ApplicationSave)
-  }
+  const problemOf = (field: JobField, next: Values) =>
+    parse(next).error?.issues.some((issue) => issue.path[0] === field) ? PROBLEM[field] : undefined
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    send({ formId: form.id, title, company, ...(url.trim() ? { url } : {}) })
+    if (save.isPending) return
+    const parsed = parse(values)
+    if (parsed.success) return save.mutate({ formId: form.id, ...parsed.data })
+    setErrors(Object.fromEntries(FIELDS.map((field) => [field, problemOf(field, values)])))
+    const first = FIELDS.find((field) => problemOf(field, values))
+    if (first) document.getElementById(`save-${first}`)?.focus()
   }
+  const bind = (field: JobField) => ({
+    id: `save-${field}`,
+    value: values[field],
+    autoComplete: "off",
+    "aria-invalid": errors[field] ? true : undefined,
+    "aria-describedby": errors[field] ? `save-${field}-error` : undefined,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      const { value } = event.target
+      setValues((current) => ({ ...current, [field]: value }))
+      setErrors((current) => ({ ...current, [field]: undefined }))
+      if (!save.isPending) save.reset()
+    },
+    onBlur: (event: FocusEvent<HTMLInputElement>) => {
+      if (!toSubmit(event)) setErrors((current) => ({ ...current, [field]: problemOf(field, values) }))
+    },
+  })
   const clash = jobClashSchema.safeParse(save.error)
   const found = search.length > 1 ? (known.data ?? []) : []
   const jobs = clash.success ? [clash.data.data.job] : found
-  const message = problem ?? (save.error ? errorMessage(save.error) : null)
 
   return (
     <DialogContent>
-      <form onSubmit={submit} className="grid gap-4">
+      <form onSubmit={submit} noValidate className="grid gap-4">
         <DialogHeader>
           <DialogTitle>Save as application</DialogTitle>
           <DialogDescription>
@@ -81,14 +109,8 @@ function SaveForm({ form, onClose }: { form: FilledForm; onClose: () => void }) 
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="save-company">Company</FieldLabel>
-            <Input
-              id="save-company"
-              value={company}
-              onChange={(event) => setCompany(event.target.value)}
-              maxLength={SHORT_TEXT_MAX}
-              required
-              autoComplete="off"
-            />
+            <Input {...bind("company")} maxLength={SHORT_TEXT_MAX} required />
+            <FieldMessage id="save-company-error" error={errors.company} />
           </Field>
           {jobs.length > 0 && (
             <Field>
@@ -99,9 +121,9 @@ function SaveForm({ form, onClose }: { form: FilledForm; onClose: () => void }) 
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-auto w-full justify-start whitespace-normal py-2 text-left"
+                      className="h-auto min-h-(--control-h) w-full justify-start whitespace-normal py-2 text-left"
                       disabled={save.isPending}
-                      onClick={() => send({ formId: form.id, jobId: job.id })}
+                      onClick={() => save.mutate({ formId: form.id, jobId: job.id })}
                     >
                       <span dir="auto">{jobName(job)}</span>
                     </Button>
@@ -112,37 +134,23 @@ function SaveForm({ form, onClose }: { form: FilledForm; onClose: () => void }) 
           )}
           <Field>
             <FieldLabel htmlFor="save-title">Role</FieldLabel>
-            <Input
-              id="save-title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={SHORT_TEXT_MAX}
-              required
-              autoComplete="off"
-            />
+            <Input {...bind("title")} maxLength={SHORT_TEXT_MAX} required />
+            <FieldMessage id="save-title-error" error={errors.title} />
           </Field>
           <Field>
             <FieldLabel htmlFor="save-url">Job link (optional)</FieldLabel>
-            <Input
-              id="save-url"
-              type="url"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              maxLength={URL_MAX}
-              autoComplete="off"
-            />
+            <Input {...bind("url")} type="url" maxLength={URL_MAX} />
+            <FieldMessage id="save-url-error" error={errors.url} />
           </Field>
         </FieldGroup>
         <p role="alert" className="min-h-0 text-destructive text-xs">
-          {message}
+          {save.error && errorMessage(save.error)}
         </p>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>
             Cancel
           </Button>
-          <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save application"}
-          </Button>
+          <SubmitButton busy={save.isPending}>Save application</SubmitButton>
         </DialogFooter>
       </form>
     </DialogContent>

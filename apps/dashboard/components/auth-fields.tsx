@@ -50,11 +50,11 @@ export function useAuthErrors(initialFormError: string | null = null) {
 }
 
 /** Focus is going to the submit button: the submit validates, and a message appearing now would move the button off the click. */
-const toSubmit = (event: FocusEvent<HTMLInputElement>) =>
+export const toSubmit = (event: FocusEvent<HTMLInputElement>) =>
   !event.currentTarget.value ||
   (event.relatedTarget instanceof HTMLButtonElement && event.relatedTarget.type === "submit")
 
-function FieldMessage({ id, error, hint }: { id: string; error?: string; hint?: ReactNode }) {
+export function FieldMessage({ id, error, hint }: { id: string; error?: string; hint?: ReactNode }) {
   if (error) {
     return (
       <p id={id} className="flex items-start gap-1.5 text-xs text-destructive">

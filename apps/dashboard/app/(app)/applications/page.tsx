@@ -12,7 +12,13 @@ export const metadata: Metadata = { title: "Applications" }
 export default async function ApplicationsPage() {
   const queryClient = getQueryClient()
   await Promise.all([
-    queryClient.prefetchQuery(serverOrpc.applications.list.queryOptions({ input: { limit: LIST_LIMIT_DEFAULT } })),
+    queryClient.prefetchInfiniteQuery(
+      serverOrpc.applications.list.infiniteOptions({
+        input: (offset: number) => ({ limit: LIST_LIMIT_DEFAULT, offset }),
+        initialPageParam: 0,
+        getNextPageParam: () => undefined,
+      }),
+    ),
     queryClient.prefetchInfiniteQuery(
       serverOrpc.applications.filledForms.infiniteOptions({
         input: (offset: number) => ({ limit: FORMS_PAGE, offset }),

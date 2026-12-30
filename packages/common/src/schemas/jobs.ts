@@ -3,6 +3,7 @@ import {
   APPLICATION_STATUSES,
   FIELD_EVENT_OUTCOMES,
   FIELD_EVENT_SOURCES,
+  FORM_JOB_SOURCE,
   JOB_BULK_MAX,
   JOB_SEARCH_MAX,
   JOB_SETTABLE_STATUSES,
@@ -73,7 +74,8 @@ export const jobInputSchema = z.object({
   url: jobUrlSchema,
   title: jobText,
   company: jobText,
-  source: jobText,
+  // removing the application of a form job deletes the job, so nobody else may use its source
+  source: jobText.refine((source) => source !== FORM_JOB_SOURCE, "This source is reserved."),
 })
 
 /** `applied` isn't settable here: only `applications.create` marks a job applied. */
@@ -159,10 +161,12 @@ export const filledFormSchema = z.object({
   hidden: z.number(),
 })
 
+export const savedJobSchema = z.object({ title: jobText, company: jobText, url: jobUrlSchema.optional() })
+
 /** Either a job the person already has, or a new one. Without a link the job points at the site of the form. */
 export const applicationSaveSchema = z.union([
   z.object({ formId: z.uuid(), jobId: z.uuid() }),
-  z.object({ formId: z.uuid(), title: jobText, company: jobText, url: jobUrlSchema.optional() }),
+  savedJobSchema.extend({ formId: z.uuid() }),
 ])
 
 /** The error of a save whose link is a job already: it names that job, so it can be picked instead. */

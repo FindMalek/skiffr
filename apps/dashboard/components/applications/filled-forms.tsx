@@ -7,6 +7,7 @@ import { orpc } from "@skiffr/orpc/react"
 import { Button } from "@skiffr/ui/components/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@skiffr/ui/components/empty"
 import { ErrorState } from "@skiffr/ui/components/error-state"
+import { Section } from "@skiffr/ui/components/section"
 import { Skeleton } from "@skiffr/ui/components/skeleton"
 import { Spinner } from "@skiffr/ui/components/spinner"
 import { useInfiniteQuery } from "@tanstack/react-query"
@@ -72,14 +73,10 @@ export function FilledForms() {
     )
   }
   return (
-    <section aria-label="Filled, not saved" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-heading font-semibold text-lg">Filled, not saved</h2>
-        <p className="max-w-prose text-muted-foreground text-sm">
-          skiffr cannot tell whether you sent a form. Save the ones you sent: they count as applications and keep their
-          answers. The others are kept for 90 days.
-        </p>
-      </div>
+    <Section
+      title="Filled, not saved"
+      description="skiffr cannot tell whether you sent a form. Save the ones you sent: they count as applications and keep their answers. The others are kept for 90 days."
+    >
       <ul className="divide-y rounded-lg border">
         {forms.map((form) => (
           <li key={form.id}>
@@ -88,7 +85,7 @@ export function FilledForms() {
         ))}
       </ul>
       {failure}
-      <SaveFormDialog form={saving} onClose={() => setSaving(null)} />
+      <SaveFormDialog form={saving} onClose={(form) => setSaving((open) => (open?.id === form.id ? null : open))} />
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 text-muted-foreground text-xs">
         <p role="status">
           Showing {forms.length} of {total} {total === 1 ? "form" : "forms"}.
@@ -105,13 +102,13 @@ export function FilledForms() {
           </Button>
         )}
       </div>
-    </section>
+    </Section>
   )
 }
 
-export function FormsSkeleton() {
+export function FormsSkeleton({ label = "Loading your forms" }: { label?: string }) {
   return (
-    <div className="flex flex-col gap-2" role="status" aria-label="Loading your forms">
+    <div className="flex flex-col gap-2" role="status" aria-label={label}>
       <Skeleton className="h-16 w-full" />
       <Skeleton className="h-16 w-full" />
       <Skeleton className="h-16 w-full" />

@@ -373,3 +373,9 @@ test("moving a stage back forgets the later ones, a rejection keeps what came be
   expect([back.respondedAt, back.interviewAt, back.offerAt, back.rejectedAt]).toEqual([null, null, null, null])
   expect(await db.select().from(application).where(eq(application.userId, me.id))).toHaveLength(1)
 })
+
+test("no other client can create a job that looks like it came from a form", async () => {
+  const me = await person()
+  const input = { url: "https://acme.dev/1", ...ROLE, source: "form" }
+  await expect(call(appRouter.jobs.create, input, { context: me.context })).rejects.toThrow()
+})

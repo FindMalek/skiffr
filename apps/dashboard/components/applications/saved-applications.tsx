@@ -1,6 +1,6 @@
 "use client"
 
-import { APPLICATION_STATUSES, FORM_JOB_SOURCE, LIST_LIMIT_DEFAULT, LIST_LIMIT_MAX } from "@skiffr/common/constants"
+import { APPLICATION_STATUSES, FORM_JOB_SOURCE, LIST_LIMIT_DEFAULT } from "@skiffr/common/constants"
 import type { ApplicationRow } from "@skiffr/common/schemas"
 import { errorMessage } from "@skiffr/orpc/errors"
 import { orpc } from "@skiffr/orpc/react"
@@ -16,9 +16,11 @@ import {
 } from "@skiffr/ui/components/alert-dialog"
 import { Button } from "@skiffr/ui/components/button"
 import { ErrorState } from "@skiffr/ui/components/error-state"
+import { Section } from "@skiffr/ui/components/section"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@skiffr/ui/components/select"
 import { Skeleton } from "@skiffr/ui/components/skeleton"
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Spinner } from "@skiffr/ui/components/spinner"
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronRightIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -41,10 +43,13 @@ export function SavedApplications() {
   const queryClient = useQueryClient()
   const [removing, setRemoving] = useState<ApplicationRow | null>(null)
   const [movingBack, setMovingBack] = useState<{ row: ApplicationRow; status: ApplicationRow["status"] } | null>(null)
-  const [limit, setLimit] = useState(LIST_LIMIT_DEFAULT)
-  const list = useQuery({
-    ...orpc.applications.list.queryOptions({ input: { limit } }),
-    placeholderData: keepPreviousData,
+  const list = useInfiniteQuery({
+    ...orpc.applications.list.infiniteOptions({
+      input: (offset: number) => ({ limit: LIST_LIMIT_DEFAULT, offset }),
+      initialPageParam: 0,
+      getNextPageParam: (last, pages) =>
+        last.length === LIST_LIMIT_DEFAULT ? pages.length * LIST_LIMIT_DEFAULT : undefined,
+    }),
     retry: 1,
   })
   const refresh = () => {
@@ -77,11 +82,10 @@ export function SavedApplications() {
       />
     )
   }
-  const rows = list.data ?? []
+  const rows = [...new Map(list.data?.pages.flat().map((row) => [row.id, row])).values()]
   if (rows.length === 0) return null
   return (
-    <section aria-label="Saved applications" className="flex flex-col gap-4">
-      <h2 className="font-heading font-semibold text-lg">Saved</h2>
+    <Section title="Saved">
       <ul className="divide-y rounded-lg border">
         {rows.map((row) => (
           <li key={row.id}>
@@ -98,18 +102,13 @@ export function SavedApplications() {
           </li>
         ))}
       </ul>
-      {rows.length >= limit && (
+      {list.hasNextPage && (
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 text-muted-foreground text-xs">
           <p role="status">Showing the newest {rows.length}.</p>
-          {limit < LIST_LIMIT_MAX && (
-            <Button
-              variant="outline"
-              disabled={list.isFetching}
-              onClick={() => setLimit((n) => n + LIST_LIMIT_DEFAULT)}
-            >
-              Show more
-            </Button>
-          )}
+          <Button variant="outline" disabled={list.isFetching} onClick={() => list.fetchNextPage()}>
+            {list.isFetching && <Spinner data-icon="inline-start" />}
+            {list.isFetchNextPageError ? "Try again" : "Show more"}
+          </Button>
         </div>
       )}
       <AlertDialog open={movingBack !== null} onOpenChange={(open) => !open && setMovingBack(null)}>
@@ -158,7 +157,7 @@ export function SavedApplications() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </Section>
   )
 }
 
@@ -212,7 +211,7 @@ function Row({
           <JobLink
             url={row.job.url}
             label={jobName(row.job)}
-            className="inline-flex min-h-9 items-center gap-1 underline underline-offset-4 [&_svg]:size-4"
+            className="inline-flex min-h-(--control-h) items-center gap-1 underline underline-offset-4 [&_svg]:size-4"
           >
             {row.job.source === FORM_JOB_SOURCE ? "Open the site" : "Open the job"}
           </JobLink>
@@ -227,12 +226,16 @@ function SavedAnswers({ id }: { id: string }) {
   const answers = useQuery({ ...orpc.applications.answers.queryOptions({ input: { id } }), retry: 1 })
   if (answers.error && !answers.data) {
     return (
-      <p role="alert" className="flex flex-wrap items-center gap-2">
-        Could not load the answers. {errorMessage(answers.error)}
-        <Button size="sm" variant="outline" disabled={answers.isFetching} onClick={() => answers.refetch()}>
-          Try again
-        </Button>
-      </p>
+      <ErrorState
+        title="Could not load the answers"
+        description={errorMessage(answers.error)}
+        action={
+          <Button variant="outline" disabled={answers.isFetching} onClick={() => answers.refetch()}>
+            {answers.isFetching && <Spinner data-icon="inline-start" />}
+            Try again
+          </Button>
+        }
+      />
     )
   }
   if (!answers.data) return <Skeleton className="h-24 w-full" />
